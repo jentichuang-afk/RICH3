@@ -31,45 +31,71 @@ function useItem(player, itemInfo, aiTarget = null) {
     const item = itemInfo;
     const isBot = player.isBot;
 
-    // 道具冷卻 (無懈可擊 id=6 被動，不受限)
-    if (item.id !== 6) {
-        player.itemCooldowns = player.itemCooldowns || {};
-        const cooldownRemaining = (player.itemCooldowns[item.id] || 0) - (player.ownTurnCount || 0);
-        if (cooldownRemaining > 0) {
-            log(`🕐 【道具冷卻】${player.name} 的「${item.name}」尚在冷卻中，還需 ${cooldownRemaining} 個自身回合才能再次使用！`);
-            GAME_STATE.isWaitingForAction = false;
-            return;
-        }
-        player.itemCooldowns[item.id] = (player.ownTurnCount || 0) + 5;
+    // 臨陣磨槍 (5) 與 無懈可擊 (6) 無法於背包直接施放，直接提示且不進冷卻
+    if (item.id === 5) {
+        log(`[提示] 此錦囊需在「發起攻城」時於武將選擇介面中勾選使用，無法於此處直接施放。`);
+        GAME_STATE.isWaitingForAction = false;
+        return;
+    }
+    if (item.id === 6) {
+        log(`[提示] 此為被動道具，將在敵方對您使用負面計謀時自動發動。`);
+        GAME_STATE.isWaitingForAction = false;
+        return;
     }
 
-    log(`✨ ${player.name} 施展了計謀：【${item.name}】！`);
-    if (isBot) playItemAnimation(item.name, player.name);
+    // 道具冷卻檢查 (僅檢查，待真正施放成功後才寫入冷卻)
+    player.itemCooldowns = player.itemCooldowns || {};
+    const cooldownRemaining = (player.itemCooldowns[item.id] || 0) - (player.ownTurnCount || 0);
+    if (cooldownRemaining > 0) {
+        log(`🕐 【道具冷卻】${player.name} 的「${item.name}」尚在冷卻中，還需 ${cooldownRemaining} 個自身回合才能再次使用！`);
+        GAME_STATE.isWaitingForAction = false;
+        return;
+    }
+
+    // 真正確認發動時才寫入冷卻、印出施放日誌、播放動畫並安全扣除該道具
+    const commitItemUse = () => {
+        player.itemCooldowns[item.id] = (player.ownTurnCount || 0) + 5;
+        log(`✨ ${player.name} 施展了計謀：【${item.name}】！`);
+        if (isBot) playItemAnimation(item.name, player.name);
+
+        const actualIdx = (player.items[itemInfo.index] && player.items[itemInfo.index].id === item.id)
+            ? itemInfo.index
+            : player.items.findIndex(it => it.id === item.id);
+        if (actualIdx !== -1) consumeItem(player, actualIdx);
+    };
 
     switch (item.id) {
         case 1: // 瞞天過海: 走兩次
+            commitItemUse();
             player.actTwice = true;
-            consumeItem(player, itemInfo.index);
             log(`步步為營！${player.name} 本回合結束後將可再次行動。`);
             GAME_STATE.isWaitingForAction = false;
             break;
 
         case 2: // 以逸待勞: 原地停留
+            commitItemUse();
             player.stayInPlace = true;
-            consumeItem(player, itemInfo.index);
             log(`靜觀其變！${player.name} 下次擲骰將原地停留並直接觸發事件。`);
             GAME_STATE.isWaitingForAction = false;
             break;
 
         case 3: { // 暗度陳倉: 傳送
             const teleportTo = (target) => {
+                if (!target) {
+                    GAME_STATE.isWaitingForAction = false;
+                    return;
+                }
+                GAME_STATE.isWaitingForAction = true;
+                if (!isBot) {
+                    enableRollButton(false);
+                    if (UI.btnUseItem) UI.btnUseItem.disabled = true;
+                }
+                commitItemUse();
                 const targetCellId = target.id;
                 log(`出其不意！${player.name} 瞬間移動到了 ${target.name}！`);
                 player.position = targetCellId;
                 updatePiecesPosition();
-                consumeItem(player, itemInfo.index);
                 setTimeout(() => {
-                    GAME_STATE.isWaitingForAction = false;
                     triggerLandEvent(player, MAP_DATA[targetCellId]);
                 }, 600);
             };
@@ -80,16 +106,21 @@ function useItem(player, itemInfo, aiTarget = null) {
 
         case 4: { // 暗箭傷人
             const executeSabotage = (targetPlayer) => {
-                if (GAME_STATE.alliance.includes(player.id) && GAME_STATE.alliance.includes(targetPlayer.id)) {
-                    log(`🤝 「同盟保護」—— ${player.name} 記得與 ${targetPlayer.name} 是同盟，收回「暗筭傷人」！`);
+                if (!targetPlayer) {
                     GAME_STATE.isWaitingForAction = false;
                     return;
                 }
+                if (GAME_STATE.alliance.includes(player.id) && GAME_STATE.alliance.includes(targetPlayer.id)) {
+                    log(`🤝 「同盟保護」—— ${player.name} 記得與 ${targetPlayer.name} 是同盟，收回「暗箭傷人」！`);
+                    GAME_STATE.isWaitingForAction = false;
+                    return;
+                }
+                commitItemUse();
+
                 const shieldIndex = targetPlayer.items.findIndex(it => it.id === 6);
                 if (shieldIndex !== -1) {
                     log(`🛡️ 【無懈可擊】！${targetPlayer.name} 識破了計謀，道具抵消！`);
                     consumeItem(targetPlayer, shieldIndex);
-                    consumeItem(player, itemInfo.index);
                     GAME_STATE.isWaitingForAction = false;
                     return;
                 }
@@ -123,7 +154,6 @@ function useItem(player, itemInfo, aiTarget = null) {
                 targetPlayer.history = targetPlayer.history || { sieges: [], item_hits: {}, land_attacks: {} };
                 targetPlayer.history.item_hits[player.id] = (targetPlayer.history.item_hits[player.id] || 0) + 1;
 
-                consumeItem(player, itemInfo.index);
                 GAME_STATE.isWaitingForAction = false;
             };
             if (isBot && aiTarget) executeSabotage(aiTarget);
@@ -131,23 +161,17 @@ function useItem(player, itemInfo, aiTarget = null) {
             break;
         }
 
-        case 5: // 臨陣磨槍: 需於攻城介面使用
-            log(`[提示] 此錦囊需在「發起攻城」時於武將選擇介面中勾選使用，無法於此處直接施放。`);
-            GAME_STATE.isWaitingForAction = false;
-            break;
-
-        case 6: // 無懈可擊: 被動
-            log(`[提示] 此為被動道具，將在敵方對您使用負面計謀時自動發動。`);
-            GAME_STATE.isWaitingForAction = false;
-            break;
-
         case 7: { // 迴光返照: 治療
             const executeHeal = (targetOfficerId) => {
                 let o = getOfficer(targetOfficerId);
+                if (!o || o.isDead) {
+                    GAME_STATE.isWaitingForAction = false;
+                    return;
+                }
+                commitItemUse();
                 o.injuryRate = 0;
                 o.cumulativeInjury = Math.max(0, (o.cumulativeInjury || 0) - 100);
                 log(`✨ 神醫再世！${o.name} 的傷勢康復，且長期調養後體質恢復！`);
-                consumeItem(player, itemInfo.index);
                 GAME_STATE.isWaitingForAction = false;
             };
             if (isBot && aiTarget) executeHeal(aiTarget);
@@ -168,11 +192,12 @@ function useItem(player, itemInfo, aiTarget = null) {
                     GAME_STATE.isWaitingForAction = false;
                     return;
                 }
+                commitItemUse();
+
                 const shieldIndex = targetPlayer.items.findIndex(it => it.id === 6);
                 if (shieldIndex !== -1) {
                     log(`🛡️ 【無懈可擊】！${targetPlayer.name} 識破了計謀，道具抵消！`);
                     consumeItem(targetPlayer, shieldIndex);
-                    consumeItem(player, itemInfo.index);
                     GAME_STATE.isWaitingForAction = false;
                     return;
                 }
@@ -187,10 +212,10 @@ function useItem(player, itemInfo, aiTarget = null) {
                 updateBoardUI();
 
                 if (targetLand.defenders && targetLand.defenders.length > 0) {
-                    targetLand.defenders.forEach(id => {
+                    [...targetLand.defenders].forEach(id => {
                         if (Math.random() < 0.5) {
                             const o = getOfficer(id);
-                            if (o) {
+                            if (o && !o.isDead) {
                                 const dmg = Math.floor(Math.random() * 61) + 20;
                                 applyInjury(o, dmg);
                                 log(`🩸 ${o.name} 在混亂中遭到重創，負傷 ${dmg}%！`);
@@ -202,7 +227,6 @@ function useItem(player, itemInfo, aiTarget = null) {
                 targetPlayer.history = targetPlayer.history || { sieges: [], item_hits: {}, land_attacks: {} };
                 targetPlayer.history.item_hits[player.id] = (targetPlayer.history.item_hits[player.id] || 0) + 1;
 
-                consumeItem(player, itemInfo.index);
                 GAME_STATE.isWaitingForAction = false;
             };
             if (isBot && aiTarget) executeArson(aiTarget);
@@ -216,6 +240,8 @@ function useItem(player, itemInfo, aiTarget = null) {
                 GAME_STATE.isWaitingForAction = false;
                 return;
             }
+            // 先扣除天下為公本身，避免後續其他玩家（或索引異動）導致刪錯道具
+            commitItemUse();
             player.item9UseCount = (player.item9UseCount || 0) + 1;
             const activePids = GAME_STATE.activePlayers.filter(pid => !GAME_STATE.players[pid].isBankrupt);
             const totalMoney = activePids.reduce((sum, pid) => sum + GAME_STATE.players[pid].money, 0);
@@ -224,7 +250,7 @@ function useItem(player, itemInfo, aiTarget = null) {
 
             activePids.forEach(pid => {
                 const targetP = GAME_STATE.players[pid];
-                if (targetP.money > share) {
+                if (pid !== player.id && targetP.money > share) {
                     const shieldIndex = targetP.items.findIndex(it => it.id === 6);
                     if (shieldIndex !== -1) {
                         log(`🛡️ 【無懈可擊】！${targetP.name} 手握重金並識破了共產計畫，消耗道具成功保住了財產！`);
@@ -235,7 +261,6 @@ function useItem(player, itemInfo, aiTarget = null) {
                 const diff = share - targetP.money;
                 updateMoney(pid, diff);
             });
-            consumeItem(player, itemInfo.index);
             GAME_STATE.isWaitingForAction = false;
             break;
         }
@@ -243,6 +268,11 @@ function useItem(player, itemInfo, aiTarget = null) {
         case 10: { // 起死回生
             const executeResurrect = (targetOfficerId) => {
                 let o = getOfficer(targetOfficerId);
+                if (!o || !o.isDead) {
+                    GAME_STATE.isWaitingForAction = false;
+                    return;
+                }
+                commitItemUse();
                 o.isDead = false;
                 o.injuryRate = 0;
                 o.cumulativeInjury = 0;
@@ -252,7 +282,6 @@ function useItem(player, itemInfo, aiTarget = null) {
                     if (land.defenders) land.defenders = land.defenders.filter(id => id !== o.id);
                 });
                 log(`🌟 天降甘霖！【${o.name}】獲得起死回生，積傷全數歸零，奇蹟復甦重新加入戰鬥！`);
-                consumeItem(player, itemInfo.index);
                 updateOfficerCountUI(player.id);
                 GAME_STATE.isWaitingForAction = false;
             };
@@ -262,6 +291,7 @@ function useItem(player, itemInfo, aiTarget = null) {
         }
 
         case 11: { // 離間之計
+            commitItemUse();
             log(`📜 【離間之計】！${player.name} 散布謠言，挑撥各方關係！`);
             if (GAME_STATE.alliance.length > 0) {
                 const names = GAME_STATE.alliance.map(id => GAME_STATE.players[id].name).join('、');
@@ -271,7 +301,6 @@ function useItem(player, itemInfo, aiTarget = null) {
             }
             GAME_STATE.alienationTurns = 15;
             log(`📵 天下猜疑四起，未來 15 回合內各方將無法達成任何同盟！`);
-            consumeItem(player, itemInfo.index);
             GAME_STATE.isWaitingForAction = false;
             break;
         }
@@ -437,7 +466,7 @@ function openMapCitySelect(callback, player) {
 function openTargetSelect(type, callback, extra) {
     if (!UI.targetSelectList) return;
     UI.targetSelectList.innerHTML = '';
-    UI.targetSelectTitle.textContent = type === 'land' ? '選擇傳送地點' : (type === 'player' ? '選擇施計對象' : '選擇治療對象');
+    UI.targetSelectTitle.textContent = type === 'land' ? '選擇傳送地點' : (type === 'player' ? '選擇施計對象' : (type === 'dead_officer' ? '選擇復活對象' : '選擇治療對象'));
     UI.targetSelectMessage.textContent = '請從清單中點選一個目標：';
     UI.btnTargetConfirm.disabled = true;
     let selectedTarget = null;

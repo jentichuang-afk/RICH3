@@ -227,27 +227,33 @@ function getCityTaxIncome(land) {
     let totalPolitics = 100;
     if (land.defenders && land.defenders.length > 0) {
         let teamStats = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-        land.defenders.forEach(id => {
+        const aliveDefenders = land.defenders.filter(id => {
             const o = getOfficer(id);
-            if (o) {
+            return o && !o.isDead;
+        });
+        if (aliveDefenders.length > 0) {
+            aliveDefenders.forEach(id => {
+                const o = getOfficer(id);
                 for (let i = 1; i <= 6; i++) {
                     teamStats[i] += getEffectiveStat(o, i);
                 }
-            }
-        });
-        applyTeamSkills(land.defenders, teamStats, [], true, land);
-        totalPolitics = teamStats[4];
+            });
+            // 傳入 isSimulation=true 避免稅收/情報洗版日誌；傳入女性佔位 ID 避免戰鬥限定「敵方無女性」特技影響和平稅收
+            const peacetimeEnemyGuard = (typeof FEMALE_OFFICER_IDS !== 'undefined' && FEMALE_OFFICER_IDS.length > 0) ? [FEMALE_OFFICER_IDS[0]] : [];
+            applyTeamSkills(aliveDefenders, teamStats, peacetimeEnemyGuard, true, land, true);
+            totalPolitics = teamStats[4];
+        }
     }
 
     let cityIncome = Math.floor((totalPolitics / 100) * baseTax);
 
     let superPolitician = land.defenders.find(id => {
         const o = getOfficer(id);
-        return o && getEffectiveStat(o, 4) >= 101 && o.injuryRate === 0;
+        return o && !o.isDead && getEffectiveStat(o, 4) >= 101 && o.injuryRate === 0;
     });
     let elitePolitician = land.defenders.find(id => {
         const o = getOfficer(id);
-        return o && getEffectiveStat(o, 4) >= 95;
+        return o && !o.isDead && getEffectiveStat(o, 4) >= 95;
     });
 
     if (superPolitician) cityIncome *= 5;
@@ -266,11 +272,11 @@ function processCityTaxesAndInflation(player) {
             let cityIncome = getCityTaxIncome(land);
             let superPolitician = land.defenders.find(id => {
                 const o = getOfficer(id);
-                return o && getEffectiveStat(o, 4) >= 101 && o.injuryRate === 0;
+                return o && !o.isDead && getEffectiveStat(o, 4) >= 101 && o.injuryRate === 0;
             });
             let elitePolitician = land.defenders.find(id => {
                 const o = getOfficer(id);
-                return o && getEffectiveStat(o, 4) >= 95;
+                return o && !o.isDead && getEffectiveStat(o, 4) >= 95;
             });
             if (superPolitician || elitePolitician) eliteTaxCities++;
             if (cityIncome > 0) {

@@ -73,7 +73,7 @@ function handleAIItemUsage(player) {
             }
         }
 
-        if (item.id === 1 || item.id === 5) { // 瞞天過海, 臨陣磨槍
+        if (item.id === 1) { // 瞞天過海 (臨陣磨槍 id=5 改於攻城時自動觸發)
             if (Math.random() < 0.35) {
                 useItem(player, { ...item, index: idx });
                 return;
@@ -156,7 +156,7 @@ function handleAIItemUsage(player) {
         }
 
         if (item.id === 9) { // 天下為公
-            if ((player.item9UseCount || 0) >= 3) return;
+            if ((player.item9UseCount || 0) >= 3) continue;
             const activePids = GAME_STATE.activePlayers.filter(pid => !GAME_STATE.players[pid].isBankrupt);
             const isPoorest = activePids.every(pid => pid === player.id || GAME_STATE.players[pid].money >= player.money);
             if (isPoorest && activePids.length > 1) {

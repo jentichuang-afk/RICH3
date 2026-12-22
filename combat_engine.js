@@ -296,7 +296,7 @@ function getBestSiegeTeam(attackerOfficerIds, defenderIds, cityId = -1, useBuff 
 async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = false) {
     const defenderId = landInfo.owner;
     const defender = GAME_STATE.players[defenderId];
-    const defendingIds = landInfo.defenders;
+    const defendingIds = [...landInfo.defenders];
     
     let aiSkillTrashTalks = [];
 
@@ -306,22 +306,23 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
     let attackerMaxCha = 0;
     attackingIds.forEach(id => {
         const o = getOfficer(id);
-        if (o) attackerMaxCha = Math.max(attackerMaxCha, getEffectiveStat(o, 5));
+        if (o && !o.isDead) attackerMaxCha = Math.max(attackerMaxCha, getEffectiveStat(o, 5));
     });
 
     let superCharismaId = defendingIds.find(id => {
         const o = getOfficer(id);
-        return o && getEffectiveStat(o, 5) >= 101 && o.injuryRate === 0 && getEffectiveStat(o, 5) > attackerMaxCha;
+        return o && !o.isDead && getEffectiveStat(o, 5) >= 101 && o.injuryRate === 0 && getEffectiveStat(o, 5) > attackerMaxCha;
     });
     let topCharismaId = defendingIds.find(id => {
         const o = getOfficer(id);
-        return o && getEffectiveStat(o, 5) >= 95 && getEffectiveStat(o, 5) > attackerMaxCha;
+        return o && !o.isDead && getEffectiveStat(o, 5) >= 95 && getEffectiveStat(o, 5) > attackerMaxCha;
     });
 
     let charmId = superCharismaId || topCharismaId;
     let charmChance = superCharismaId ? 0.75 : 0.50;
 
     if (charmId && Math.random() < charmChance) {
+        GAME_STATE.isWaitingForAction = true;
         const charmer = getOfficer(charmId);
         const isFemale = (typeof FEMALE_OFFICER_IDS !== "undefined" && FEMALE_OFFICER_IDS.includes(charmer.id));
         let displayName;
@@ -379,10 +380,55 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
     attacker.officers = attacker.officers.filter(id => id != null && !attackingIds.includes(id));
     updateOfficerCountUI(attacker.id);
 
-    let atkStr = 0, defStr = 0;
-    attackingIds.forEach(id => { let o = getOfficer(id); if (o) atkStr += getEffectiveStat(o, 1); });
-    defendingIds.forEach(id => { let o = getOfficer(id); if (o) defStr += getEffectiveStat(o, 1); });
+    // 先計算雙方含特技、臨陣磨槍與城池地利加成後的六維能力，確保與勝率預估完全一致
+    const atkTempStats = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    attackingIds.forEach(id => {
+        const o = getOfficer(id);
+        if (o && !o.isDead) { for (let i = 1; i <= 6; i++) atkTempStats[i] += getEffectiveStat(o, i); }
+    });
+    applyTeamSkills(attackingIds, atkTempStats, defendingIds, false, landInfo);
 
+    if (attacker.siegeBuff || consumedBuff) {
+        attacker.siegeBuff = false;
+        const defenderPlayer = (landInfo.owner) ? GAME_STATE.players[landInfo.owner] : null;
+        const shieldIndex = defenderPlayer ? defenderPlayer.items.findIndex(it => it.id === 6) : -1;
+
+        if (shieldIndex !== -1) {
+            log(`🛡️ 【無懈可擊】！${defenderPlayer.name} 識破了敵方的臨陣磨槍，加成無效！`);
+            consumeItem(defenderPlayer, shieldIndex);
+        } else {
+            log(`🔥 【臨陣磨槍】發動！攻城方全能力提升 10%！`);
+            for (let i = 1; i <= 6; i++) {
+                atkTempStats[i] = Math.ceil(atkTempStats[i] * 1.10);
+            }
+        }
+    }
+
+    const defTempStats = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    defendingIds.forEach(id => {
+        const o = getOfficer(id);
+        if (o && !o.isDead) { for (let i = 1; i <= 6; i++) defTempStats[i] += getEffectiveStat(o, i); }
+    });
+    applyTeamSkills(defendingIds, defTempStats, attackingIds, true, landInfo);
+
+    // 地利加成 (規則 1: 建設加成)
+    const geoBonus = (landInfo) ? getDevelopmentGeoBonus(landInfo.development || 0) : 0;
+    if (geoBonus > 0) {
+        for (let i = 1; i <= 6; i++) {
+            defTempStats[i] = Math.ceil(defTempStats[i] * (1 + geoBonus / 100));
+        }
+    }
+
+    // 地利加成 (規則 2+3: 連橫 + 中心加成)
+    const chainBonus = getCityChainLength(landInfo.owner, landInfo.id);
+    if (chainBonus > 0) {
+        log(`🏰 【連橫效應】此城發揮連橫地利，全防守屬性提升 ${chainBonus}%！`);
+        for (let i = 1; i <= 6; i++) {
+            defTempStats[i] = Math.ceil(defTempStats[i] * (1 + chainBonus / 100));
+        }
+    }
+
+    let atkStr = atkTempStats[1], defStr = defTempStats[1];
     let dominantTeam = null;
     let dominantName = "";
     if (atkStr > defStr) { dominantTeam = attackingIds; dominantName = "攻方"; }
@@ -395,7 +441,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
     if (dominantTeam) {
         dominantTeam.forEach(id => {
             let o = getOfficer(id);
-            if (o) {
+            if (o && !o.isDead) {
                 if (getEffectiveStat(o, 1) >= 101 && o.injuryRate === 0) {
                     extraStrCount += 2;
                     statPool.push(1, 1);
@@ -419,50 +465,8 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
     const statNames = { 1: '武力', 2: '智力', 3: '統率', 4: '政治', 5: '魅力', 6: '運氣' };
     const statName = statNames[statRoll];
 
-    let attackerScore = 0;
-    const atkTempStats = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    attackingIds.forEach(id => {
-        const o = getOfficer(id);
-        if (o) { for (let i = 1; i <= 6; i++) atkTempStats[i] += getEffectiveStat(o, i); }
-    });
-    applyTeamSkills(attackingIds, atkTempStats, defendingIds, false, landInfo);
-    attackerScore = atkTempStats[statRoll];
-
-    if (attacker.siegeBuff || consumedBuff) {
-        attacker.siegeBuff = false;
-        const defenderPlayer = (landInfo.owner) ? GAME_STATE.players[landInfo.owner] : null;
-        const shieldIndex = defenderPlayer ? defenderPlayer.items.findIndex(it => it.id === 6) : -1;
-
-        if (shieldIndex !== -1) {
-            log(`🛡️ 【無懈可擊】！${defenderPlayer.name} 識破了敵方的臨陣磨槍，加成無效！`);
-            consumeItem(defenderPlayer, shieldIndex);
-        } else {
-            log(`🔥 【臨陣磨槍】發動！攻城方比拚項目提升 10%！`);
-            attackerScore = Math.floor(attackerScore * 1.10);
-        }
-    }
-
-    let defenderScore = 0;
-    const defTempStats = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    defendingIds.forEach(id => {
-        const o = getOfficer(id);
-        if (o) { for (let i = 1; i <= 6; i++) defTempStats[i] += getEffectiveStat(o, i); }
-    });
-    applyTeamSkills(defendingIds, defTempStats, attackingIds, true, landInfo);
-    defenderScore = defTempStats[statRoll];
-
-    // 地利加成 (規則 1: 建設加成)
-    const geoBonus = (landInfo) ? getDevelopmentGeoBonus(landInfo.development || 0) : 0;
-    if (geoBonus > 0) {
-        defenderScore = Math.ceil(defenderScore * (1 + geoBonus / 100));
-    }
-
-    // 地利加成 (規則 2+3: 連橫 + 中心加成)
-    const chainBonus = getCityChainLength(landInfo.owner, landInfo.id);
-    if (chainBonus > 0) {
-        log(`🏰 【連橫效應】此城發揮連橫地利，全防守屬性提升 ${chainBonus}%！`);
-        defenderScore = Math.ceil(defenderScore * (1 + chainBonus / 100));
-    }
+    let attackerScore = atkTempStats[statRoll];
+    let defenderScore = defTempStats[statRoll];
 
     let isAttackerWin = attackerScore > defenderScore;
 
@@ -477,19 +481,19 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
     let maxWinnerInt = 0;
     winningIdsForCheck.forEach(id => {
         const o = getOfficer(id);
-        if (o && getEffectiveStat(o, 2) >= 95) {
+        if (o && !o.isDead && getEffectiveStat(o, 2) >= 95) {
             maxWinnerInt = Math.max(maxWinnerInt, getEffectiveStat(o, 2));
         }
     });
 
     let superStrategistId = losingIdsForCheck.find(id => {
         const o = getOfficer(id);
-        return o && getEffectiveStat(o, 2) >= 101 && o.injuryRate === 0 && getEffectiveStat(o, 2) > maxWinnerInt;
+        return o && !o.isDead && getEffectiveStat(o, 2) >= 101 && o.injuryRate === 0 && getEffectiveStat(o, 2) > maxWinnerInt;
     });
 
     let topStrategistId = losingIdsForCheck.find(id => {
         const o = getOfficer(id);
-        return o && getEffectiveStat(o, 2) >= 95 && getEffectiveStat(o, 2) > maxWinnerInt;
+        return o && !o.isDead && getEffectiveStat(o, 2) >= 95 && getEffectiveStat(o, 2) > maxWinnerInt;
     });
 
     let revChance = superStrategistId ? 0.75 : (topStrategistId ? 0.50 : 0);
@@ -499,7 +503,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
         reversalProc = true;
         actingStrategistIdGlobal = actingStrategistId;
         isAttackerWin = !isAttackerWin;
-        playReversalAnimation();
+        playReversalAnimation(superStrategistId ? '神鬼莫測' : '神機妙算');
         const strategistName = getOfficer(actingStrategistId).name;
 
         if (superStrategistId) {
@@ -736,9 +740,16 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
     teams.forEach(team => {
         if (team.healerId) {
             const healer = getOfficer(team.healerId);
-            const isSuperLucky = healer && getEffectiveStat(healer, 6) >= 101 && healer.injuryRate === 0;
-            let injuredAllies = team.ids.filter(id => getOfficer(id).injuryRate > 0);
-            let hasCumulativeInjury = team.ids.some(id => (getOfficer(id).cumulativeInjury || 0) > 0);
+            if (!healer || healer.isDead) return;
+            const isSuperLucky = getEffectiveStat(healer, 6) >= 101 && healer.injuryRate === 0;
+            let injuredAllies = team.ids.filter(id => {
+                const o = getOfficer(id);
+                return o && !o.isDead && o.injuryRate > 0;
+            });
+            let hasCumulativeInjury = team.ids.some(id => {
+                const o = getOfficer(id);
+                return o && !o.isDead && (o.cumulativeInjury || 0) > 0;
+            });
             
             if (injuredAllies.length > 0 || (isSuperLucky && hasCumulativeInjury)) {
                 let healMsg = "";
@@ -751,7 +762,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                     });
                     
                     let availablePoints = 100;
-                    let candidatesToReduce = team.ids.map(id => getOfficer(id)).filter(o => (o.cumulativeInjury || 0) > 0);
+                    let candidatesToReduce = team.ids.map(id => getOfficer(id)).filter(o => o && !o.isDead && (o.cumulativeInjury || 0) > 0);
                     
                     while (availablePoints > 0 && candidatesToReduce.length > 0) {
                         let randIndex = Math.floor(Math.random() * candidatesToReduce.length);
@@ -799,21 +810,39 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
 
     // Ollama trash talk removed
 
+    const returnOfficersUnique = (playerObj, ids) => {
+        ids.forEach(id => {
+            if (id != null && !playerObj.officers.includes(id)) {
+                playerObj.officers.push(id);
+            }
+        });
+    };
+
     showModal(
         `攻城戰報 - 比拚【${statName}】`,
         resultHtml,
         () => {
-            if (reversalProc) {
+            if (reversalProc && !reversalSacrificeId) {
                 log(`🛑 雙方因【神機妙算】絕境拼鬥，兩敗俱傷！${attacker.name} 撤隊而回，幸免於過路費損失。`);
-                attacker.officers.push(...attackingIds);
+                returnOfficersUnique(attacker, attackingIds);
                 updateOfficerCountUI(attacker.id);
                 endTurn();
             } else if (isAttackerWin) {
                 log(`🔥 攻城勝利！${attacker.name} 奪下 ${landInfo.name}！`);
-                defender.officers.push(...defendingIds);
+                returnOfficersUnique(defender, defendingIds);
                 updateOfficerCountUI(defender.id);
                 landInfo.owner = attacker.id;
-                landInfo.defenders = attackingIds;
+                const survivingAttackers = attackingIds.filter(id => {
+                    const o = getOfficer(id);
+                    return o && !o.isDead;
+                });
+                const deadAttackers = attackingIds.filter(id => {
+                    const o = getOfficer(id);
+                    return o && o.isDead;
+                });
+                landInfo.defenders = survivingAttackers;
+                returnOfficersUnique(attacker, deadAttackers);
+                updateOfficerCountUI(attacker.id);
                 if (landInfo.development && landInfo.development > 0 && Math.random() < 0.5) {
                     landInfo.development -= 1;
                     updateBoardUI();
@@ -839,7 +868,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
             } else {
                 const penalty = getCityToll(landInfo) * 2;
                 log(`❌ 攻城失敗！${attacker.name} 損失慘重，支付雙倍過路費 $${penalty}！`);
-                attacker.officers.push(...attackingIds);
+                returnOfficersUnique(attacker, attackingIds);
                 updateOfficerCountUI(attacker.id);
                 // 紀錄攻城歷史 (全記錄)
                 attacker.history = attacker.history || { sieges: [], item_hits: {}, land_attacks: {} };

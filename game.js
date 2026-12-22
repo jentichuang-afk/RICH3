@@ -309,18 +309,11 @@ function initGame() {
         updateOfficerCountUI(1);
         updateOfficerCountUI(2);
         updateOfficerCountUI(3);
-        updateOfficerCountUI(4); // Added for player 4
+        updateOfficerCountUI(4);
+        updateOfficerCountUI(5);
 
         UI.btnInfoClose.addEventListener('click', () => {
             UI.infoModal.classList.add('hidden');
-        });
-
-        UI.btnShowEncyclopedia.addEventListener('click', () => {
-            openEncyclopedia();
-        });
-
-        UI.btnEncyclopediaClose.addEventListener('click', () => {
-            UI.encyclopediaModal.classList.add('hidden');
         });
 
         setupEncyclopediaSort();
@@ -653,6 +646,8 @@ function handleRollDice() {
     window.__deadlockCounter = 0;
 
     enableRollButton(false);
+    if (UI.btnUseItem) UI.btnUseItem.disabled = true;
+    GAME_STATE.isWaitingForAction = true;
     UI.dice.classList.add('rolling');
 
     // 模擬擲骰延遲
@@ -705,6 +700,7 @@ function updatePiecesPosition(initial = false) {
             piece.style.display = 'none'; // 破產隱藏棋子
             continue;
         }
+        piece.style.display = '';
 
         const targetCell = document.getElementById(`cell-${p.position}`);
 
@@ -753,29 +749,31 @@ function triggerLandEvent(player, landInfo) {
     if (landInfo.owner === null) {
         let currentPrice = parseInt(landInfo.price);
         let priceText = `$${currentPrice}`;
+        const aliveOfficers = (player.officers || []).filter(id => {
+            const o = getOfficer(id);
+            return o && !o.isDead;
+        });
 
         // 無人土地
         if (player.money < currentPrice) {
             log(`${player.name} 停在 ${landInfo.name}，但資金不足無法佔領 (持有 $${player.money}，需要 ${priceText})。`);
             endTurn();
-        } else if (player.officers && player.officers.length === 0) {
+        } else if (aliveOfficers.length === 0) {
             log(`${player.name} 停在 ${landInfo.name}，但無可用武將可派駐，放棄佔領。`);
             endTurn();
-        } else if (player.money >= currentPrice && player.officers.length > 0) {
+        } else if (player.money >= currentPrice && aliveOfficers.length > 0) {
             if (player.isBot) {
                 try {
                     // AI 自動購買邏輯
-                    log(`[追蹤] 1. 準備佔領`);
                     log(`[電腦] ${player.name} 自動佔領了 ${landInfo.name}。`);
-                    // Phase 54: 強制 AI 派滿 3 名守城武將 (若兵力不足則全派)
-                    let sendCount = 3;
-                    sendCount = Math.min(sendCount, player.officers.length);
+                    // Phase 54: 強制 AI 派滿 3 名存活守城武將 (若兵力不足則全派)
+                    let sendCount = Math.min(3, aliveOfficers.length);
                     
                     // 選將邏輯：優先故地加成武將，其餘隨機選取
-                    let homeOfficers = player.officers.filter(id =>
+                    let homeOfficers = aliveOfficers.filter(id =>
                         (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id)
                     );
-                    let otherOfficers = player.officers.filter(id =>
+                    let otherOfficers = aliveOfficers.filter(id =>
                         !(typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id)
                     );
                     // 其餘武將打亂順序
@@ -783,14 +781,13 @@ function triggerLandEvent(player, landInfo) {
                     
                     let poolOfficers = [...homeOfficers, ...otherOfficers];
                     let chosen = poolOfficers.slice(0, sendCount);
-                    log(`[追蹤] 2. SetTimeout 設定前`);
                     setTimeout(() => {
-                        log(`[追蹤] 3. SetTimeout 已觸發，呼叫 executeBuyLand...`);
                         executeBuyLand(player, landInfo, chosen);
                     }, 1000);
-                    log(`[追蹤] 4. SetTimeout 設定完成`);
                 } catch (e) {
-                    log(`[追蹤錯誤] AI買地前崩潰: ${e.message}`);
+                    console.error('AI買地前崩潰:', e);
+                    log(`[系統區] AI買地發生錯誤: ${e.message}`);
+                    endTurn();
                 }
             } else {
                 showModal(
@@ -809,7 +806,7 @@ function triggerLandEvent(player, landInfo) {
                                 log(`${player.name} 放棄佔領 ${landInfo.name}。`);
                                 endTurn();
                             },
-                            false,
+                            true,
                             false,
                             [],
                             false,
@@ -824,7 +821,7 @@ function triggerLandEvent(player, landInfo) {
                 );
             }
         } else {
-            log(`${player.name} 停在 ${landInfo.name}，發生未知錯誤無法佔領 (資金: ${player.money}, 武將數: ${player.officers ? player.officers.length : 'undefined'})。`);
+            log(`${player.name} 停在 ${landInfo.name}，發生未知錯誤無法佔領 (資金: ${player.money}, 武將數: ${aliveOfficers.length})。`);
             endTurn();
         }
     } else if (landInfo.owner === player.id) {
@@ -836,14 +833,18 @@ function triggerLandEvent(player, landInfo) {
             // 先將所有守將退回閒置清單
             player.officers.push(...landInfo.defenders);
             landInfo.defenders = [];
-            
-            let sendCount = Math.min(3, player.officers.length);
+
+            const aliveOfficers = player.officers.filter(id => {
+                const o = getOfficer(id);
+                return o && !o.isDead;
+            });
+            let sendCount = Math.min(3, aliveOfficers.length);
             if (sendCount > 0) {
                 // 選將邏輯：優先故地加成武將，其餘隨機選取
-                let homeOfficers = player.officers.filter(id =>
+                let homeOfficers = aliveOfficers.filter(id =>
                     (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id)
                 );
-                let otherOfficers = player.officers.filter(id =>
+                let otherOfficers = aliveOfficers.filter(id =>
                     !(typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id)
                 );
                 // 其餘武將打亂順序
@@ -875,7 +876,7 @@ function triggerLandEvent(player, landInfo) {
             let injuredNames = [];
             landInfo.defenders.forEach(id => {
                 let o = getOfficer(id);
-                if (o && o.injuryRate > 50) injuredNames.push(o.name);
+                if (o && !o.isDead && o.injuryRate > 50) injuredNames.push(o.name);
             });
             
             let warningHtml = "";
@@ -887,7 +888,7 @@ function triggerLandEvent(player, landInfo) {
                 const currentBuildCost = ((landInfo.development || 0) + 1) * 100;
                 showModal(
                     `建設領地：${landInfo.name}`,
-                    `目前建設等級 Lv ${landInfo.development || 0}。<br>是否花費 $${currentBuildCost} 建設城池（使基礎稅率提升 1%）？`,
+                    `目前建設等級 Lv ${landInfo.development || 0}。<br>是否花費 $${currentBuildCost} 建設城池（使城池價值與過路費提升 10%，Lv 4 以上亦提升守城地利）？`,
                     () => { // Yes
                         if (player.money >= currentBuildCost) {
                             updateMoney(player.id, -currentBuildCost);
@@ -998,7 +999,10 @@ function triggerLandEvent(player, landInfo) {
                 setTimeout(() => { payToll(player, owner, toll); }, 1500);
             }
         } else {
-            const canSiege = player.officers.length > 0;
+            const canSiege = player.officers.some(id => {
+                const o = getOfficer(id);
+                return o && !o.isDead;
+            });
 
             let defInfoHtml = ''; // Changed from defInfoStr to defInfoHtml
             if (landInfo.defenders.length > 0) {
@@ -1017,7 +1021,7 @@ function triggerLandEvent(player, landInfo) {
 
                     defInfoHtml += `<div style="margin-bottom: 5px;">
                         <strong>${o.name}</strong>
-                        <span style="font-size:12px;">(武${formatStatDisplay(o.baseStats[1], o.stats[1])} 智${formatStatDisplay(o.baseStats[2], o.stats[2])} 統${formatStatDisplay(o.baseStats[3], o.stats[3])} 政${formatStatDisplay(o.baseStats[4], o.stats[4])} 魅${formatStatDisplay(o.baseStats[5], o.stats[5])} 運${formatStatDisplay(o.baseStats[6], o.stats[6])})</span>
+                        <span style="font-size:12px;">(武${formatStatDisplay(o.baseStats[1], o.stats[1], o.injuryRate)} 智${formatStatDisplay(o.baseStats[2], o.stats[2], o.injuryRate)} 統${formatStatDisplay(o.baseStats[3], o.stats[3], o.injuryRate)} 政${formatStatDisplay(o.baseStats[4], o.stats[4], o.injuryRate)} 魅${formatStatDisplay(o.baseStats[5], o.stats[5], o.injuryRate)} 運${formatStatDisplay(o.baseStats[6], o.stats[6], o.injuryRate)})</span>
                         ${skillHtml}
                     </div>`;
                 });
@@ -1125,20 +1129,20 @@ function getOfficerRecruitCost(officer) {
 function tryEmergencySell(player, targetAmount = 1) {
     const lordId = player.id * 100; // 君主 ID：100, 200, 300, 400, 500
 
-    // 收集全部可用武將：閒置 + 守城
+    // 收集全部可用武將：閒置 + 守城 (排除已陣亡武將)
     function getAllOfficers() {
         let all = [];
         // 閒置武將
         player.officers.forEach(id => {
             const o = getOfficer(id);
-            if (o) all.push({ id, o, isDefender: false, land: null });
+            if (o && !o.isDead) all.push({ id, o, isDefender: false, land: null });
         });
         // 守城武將
         MAP_DATA.forEach(land => {
             if (land.owner === player.id && land.defenders) {
                 land.defenders.forEach(id => {
                     const o = getOfficer(id);
-                    if (o) all.push({ id, o, isDefender: true, land });
+                    if (o && !o.isDead) all.push({ id, o, isDefender: true, land });
                 });
             }
         });
@@ -1167,7 +1171,9 @@ function tryEmergencySell(player, targetAmount = 1) {
         } else if (lordEntry) {
             log("☠️ 《君主此去》" + player.name + " 大勢已去，連君主都無力保全，勢力滅亡！");
             const cost = getOfficerRecruitCost(lordEntry.o);
-            GAME_STATE.changanOfficers.push(lordEntry.id);
+            if (!GAME_STATE.changanOfficers.includes(lordEntry.id)) {
+                GAME_STATE.changanOfficers.push(lordEntry.id);
+            }
             if (lordEntry.isDefender) {
                 lordEntry.land.defenders = lordEntry.land.defenders.filter(id => id !== lordEntry.id);
             } else {
@@ -1183,7 +1189,9 @@ function tryEmergencySell(player, targetAmount = 1) {
         }
 
         const cost = getOfficerRecruitCost(toSell.o);
-        GAME_STATE.changanOfficers.push(toSell.id);
+        if (!GAME_STATE.changanOfficers.includes(toSell.id)) {
+            GAME_STATE.changanOfficers.push(toSell.id);
+        }
         if (toSell.isDefender) {
             toSell.land.defenders = toSell.land.defenders.filter(id => id !== toSell.id);
             log("💸 《兵諫自保》" + player.name + " 陷入困境，忍痛撤離守城武將 " + toSell.o.name + "，得金 $" + cost + "。" + toSell.o.name + " 重回在野...");
@@ -1241,10 +1249,19 @@ function handleBankrupt(player) {
     updatePiecesPosition();
 
     let exiledCount = 0;
-    // 沒收閒置武將
+    const exileLiving = (ids) => {
+        ids.forEach(id => {
+            const o = getOfficer(id);
+            if (o && !o.isDead && !GAME_STATE.changanOfficers.includes(id)) {
+                GAME_STATE.changanOfficers.push(id);
+                exiledCount++;
+            }
+        });
+    };
+
+    // 沒收閒置武將 (僅流放存活武將)
     if (player.officers.length > 0) {
-        GAME_STATE.changanOfficers.push(...player.officers);
-        exiledCount += player.officers.length;
+        exileLiving(player.officers);
         player.officers = [];
         updateOfficerCountUI(player.id);
     }
@@ -1254,8 +1271,7 @@ function handleBankrupt(player) {
         if (land.owner === player.id) {
             land.owner = null;
             if (land.defenders && land.defenders.length > 0) {
-                GAME_STATE.changanOfficers.push(...land.defenders);
-                exiledCount += land.defenders.length;
+                exileLiving(land.defenders);
                 land.defenders = [];
             }
             const cell = document.getElementById(`cell-${land.id}`);
@@ -1465,9 +1481,9 @@ function endTurn() {
         }
     });
 
-    // Phase 48: 統一結算破產 (處理買地、招募、事件卡扣錢導致的破產)
+    // Phase 48: 統一結算破產 (僅在資金小於 0 負債時才觸發兵諫自保，避免剛好花到 $0 被迫賣將)
     const currentPlayer = GAME_STATE.players[GAME_STATE.currentPlayer];
-    if (currentPlayer && currentPlayer.money <= 0 && !currentPlayer.isBankrupt) {
+    if (currentPlayer && currentPlayer.money < 0 && !currentPlayer.isBankrupt) {
         // 先嘗試兵諫自保，而非直接破產
         tryEmergencySell(currentPlayer);
         return;
@@ -1586,13 +1602,13 @@ function enableRollButton(enable) {
 }
 
 // 播放「絕境逆轉」特效動畫 (Phase 37)
-function playReversalAnimation() {
+function playReversalAnimation(label = '神機妙算') {
     const overlay = document.createElement('div');
     overlay.className = 'reversal-overlay';
 
     const text = document.createElement('div');
     text.className = 'reversal-text';
-    text.textContent = '神機妙算';
+    text.textContent = label || '神機妙算';
 
     overlay.appendChild(text);
     document.body.appendChild(overlay);
@@ -1991,7 +2007,7 @@ function updateWinRateDisplay() {
         }
     });
 
-    applyTeamSkills(window.currentDefIds, defStats, selectedOfficers, true, MAP_DATA[currentSiegeCityId]);
+    applyTeamSkills(window.currentDefIds, defStats, selectedOfficers, true, MAP_DATA[currentSiegeCityId], true);
 
     // Level-based Geographical Advantage (1% per Lv)
     // Level-based Geographical Advantage (Lv0-3: 3%, Lv4+: n%)
@@ -2023,7 +2039,7 @@ function updateWinRateDisplay() {
         }
     });
 
-    applyTeamSkills(selectedOfficers, atkStats, window.currentDefIds, false, MAP_DATA[currentSiegeCityId]);
+    applyTeamSkills(selectedOfficers, atkStats, window.currentDefIds, false, MAP_DATA[currentSiegeCityId], true);
 
     // Phase 69: 臨陣磨槍加成
     let siegeBuffHtml = "";
@@ -2442,7 +2458,7 @@ function loadGame() {
 }
 
 function exportGame() {
-    if (GAME_STATE.isWaitingForAction) {
+    if (GAME_STATE.isWaitingForAction || (GAME_STATE.players[GAME_STATE.currentPlayer] && GAME_STATE.players[GAME_STATE.currentPlayer].isBot)) {
         alert("❌ 請在「輪到您的回合，且尚未擲骰子」的狀態下存檔，以免造成遊戲進度卡死！");
         return;
     }
@@ -2506,6 +2522,8 @@ function importGame(fileEvent) {
         } catch (err) {
             console.error("Import load error:", err);
             alert("匯入失敗: " + err.message);
+        } finally {
+            fileEvent.target.value = '';
         }
     };
     reader.readAsText(file);
@@ -2760,26 +2778,40 @@ async function loadFromSlot(fileName, fileId, slot) {
 }
 
 function restoreUI() {
-    // 1. 金額更新與電腦標記恢復
+    const baseTitles = {
+        1: '劉備 (綠方)',
+        2: '曹操 (藍方)',
+        3: '孫權 (紅方)',
+        4: '董卓 (紫方)',
+        5: '信長 (橘方)'
+    };
+
+    // 1. 金額、武將數、電腦標記、破產視覺與當前回合高亮恢復
     for (let i = 1; i <= 5; i++) {
-        updateMoney(i, 0); 
+        updateMoney(i, 0);
         updateOfficerCountUI(i);
-        
-        // 恢復電腦玩家標記
-        if (GAME_STATE.players[i] && GAME_STATE.players[i].isBot) {
-            const card = UI[`p${i}Card`];
-            if (card) {
-                const strongElement = card.querySelector('.info h2');
-                if (strongElement && !strongElement.textContent.includes('(電腦)')) {
-                    strongElement.textContent += " (電腦)";
-                }
+
+        const p = GAME_STATE.players[i];
+        const card = UI[`p${i}Card`];
+        if (card && p) {
+            const strongElement = card.querySelector('.info h2');
+            if (strongElement && baseTitles[i]) {
+                strongElement.textContent = p.isBot ? `${baseTitles[i]} (電腦)` : baseTitles[i];
+            }
+            card.classList.toggle('active', !p.isBankrupt && GAME_STATE.currentPlayer === i);
+            if (p.isBankrupt) {
+                card.style.opacity = '0.3';
+                card.style.filter = 'grayscale(100%)';
+            } else {
+                card.style.opacity = '';
+                card.style.filter = '';
             }
         }
     }
-    
-    // 2. 棋子位置更新
+
+    // 2. 棋子位置與可見性更新
     updatePiecesPosition();
-    
+
     // 3. 地圖格子與擁有者標記更新
     MAP_DATA.forEach(land => {
         const cell = document.getElementById(`cell-${land.id}`);
@@ -2796,6 +2828,7 @@ function restoreUI() {
         }
     });
     updateBoardUI(); // 更新價值與等級文字
+    updateAllianceUI(); // 恢復同盟徽章
 
     // 4. 重建日誌
     UI.logPanel.innerHTML = '';
@@ -2810,14 +2843,19 @@ function restoreUI() {
 
     // 5. 輪次指示器
     const currentPlayer = GAME_STATE.players[GAME_STATE.currentPlayer];
-    UI.currentTurnName.textContent = currentPlayer.name;
-    UI.currentTurnName.className = currentPlayer.nameClass;
-    
-    // 6. 啟用/禁用 動作按鈕 (根據狀態)
-    if (!GAME_STATE.gameOver && !GAME_STATE.isWaitingForAction) {
-        enableRollButton(true);
-    } else {
-        enableRollButton(false);
+    if (currentPlayer) {
+        UI.currentTurnName.textContent = currentPlayer.name;
+        UI.currentTurnName.className = currentPlayer.nameClass;
+    }
+
+    // 6. 啟用/禁用 動作按鈕 (擲骰與使用道具，若讀入舊版電腦回合存檔則自動接續 AI)
+    const canHumanAct = !GAME_STATE.gameOver && !GAME_STATE.isWaitingForAction && currentPlayer && !currentPlayer.isBot;
+    enableRollButton(canHumanAct);
+    if (UI.btnUseItem) {
+        UI.btnUseItem.disabled = !canHumanAct;
+    }
+    if (!GAME_STATE.gameOver && !GAME_STATE.isWaitingForAction && currentPlayer && currentPlayer.isBot) {
+        checkTurn();
     }
 }
 
