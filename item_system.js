@@ -52,12 +52,15 @@ function useItem(player, itemInfo, aiTarget = null) {
         return;
     }
 
-    // 真正確認發動時才寫入冷卻、印出施放日誌、播放動畫並安全扣除該道具
-    const commitItemUse = () => {
+    // 真正確認發動時才寫入冷卻、印出施放日誌、播放專屬動畫並安全扣除該道具
+    const commitItemUse = (animOpts = {}) => {
         player.itemCooldowns[item.id] = (player.ownTurnCount || 0) + 5;
         log(`✨ ${player.name} 施展了計謀：【${item.name}】！`);
-        if (window.SoundFX) window.SoundFX.playItemUse(item.id);
-        if (isBot) playItemAnimation(item.name, player.name);
+        if (typeof playItemAnimation === 'function') {
+            playItemAnimation(item, player, animOpts);
+        } else if (window.SoundFX) {
+            window.SoundFX.playItemUse(item.id);
+        }
 
         const actualIdx = (player.items[itemInfo.index] && player.items[itemInfo.index].id === item.id)
             ? itemInfo.index
@@ -67,14 +70,17 @@ function useItem(player, itemInfo, aiTarget = null) {
 
     switch (item.id) {
         case 1: // 瞞天過海: 走兩次
-            commitItemUse();
+            commitItemUse({ subtitle: `${player.name} 本回合結束後可再行動一次`, cellId: player.position });
             player.actTwice = true;
             log(`步步為營！${player.name} 本回合結束後將可再次行動。`);
             GAME_STATE.isWaitingForAction = false;
             break;
 
         case 2: // 以逸待勞: 原地停留
-            commitItemUse();
+            commitItemUse({
+                subtitle: `駐足【${(MAP_DATA[player.position] && MAP_DATA[player.position].name) || '原地'}】・靜觀其變`,
+                cellId: player.position
+            });
             player.stayInPlace = true;
             log(`靜觀其變！${player.name} 下次擲骰將原地停留並直接觸發事件。`);
             GAME_STATE.isWaitingForAction = false;
@@ -91,8 +97,13 @@ function useItem(player, itemInfo, aiTarget = null) {
                     enableRollButton(false);
                     if (UI.btnUseItem) UI.btnUseItem.disabled = true;
                 }
-                commitItemUse();
+                const fromCellId = player.position;
                 const targetCellId = target.id;
+                commitItemUse({
+                    subtitle: `奇兵瞬移至【${target.name}】！`,
+                    fromCellId,
+                    cellId: targetCellId
+                });
                 log(`出其不意！${player.name} 瞬間移動到了 ${target.name}！`);
                 player.position = targetCellId;
                 updatePiecesPosition();
@@ -116,12 +127,27 @@ function useItem(player, itemInfo, aiTarget = null) {
                     GAME_STATE.isWaitingForAction = false;
                     return;
                 }
-                commitItemUse();
-
                 const shieldIndex = targetPlayer.items.findIndex(it => it.id === 6);
-                if (shieldIndex !== -1) {
+                const isBlocked = shieldIndex !== -1;
+                commitItemUse({
+                    subtitle: isBlocked
+                        ? `伏擊【${targetPlayer.name}】・遭八卦護盾攔截`
+                        : `冷箭伏擊【${targetPlayer.name}】麾下三名將領！`,
+                    targetPlayerId: targetPlayer.id,
+                    blocked: isBlocked
+                });
+
+                if (isBlocked) {
                     log(`🛡️ 【無懈可擊】！${targetPlayer.name} 識破了計謀，道具抵消！`);
-                    if (window.SoundFX) window.SoundFX.playShieldBlock();
+                    if (typeof playItemAnimation === 'function') {
+                        playItemAnimation(6, targetPlayer, {
+                            subtitle: `識破【${player.name}】的暗箭傷人！`,
+                            targetPlayerId: targetPlayer.id,
+                            isPassive: true
+                        });
+                    } else if (window.SoundFX) {
+                        window.SoundFX.playShieldBlock();
+                    }
                     consumeItem(targetPlayer, shieldIndex);
                     GAME_STATE.isWaitingForAction = false;
                     return;
@@ -170,7 +196,10 @@ function useItem(player, itemInfo, aiTarget = null) {
                     GAME_STATE.isWaitingForAction = false;
                     return;
                 }
-                commitItemUse();
+                commitItemUse({
+                    subtitle: `妙手回春・治癒【${o.name}】傷勢歸零`,
+                    officerId: o.id
+                });
                 o.injuryRate = 0;
                 o.cumulativeInjury = Math.max(0, (o.cumulativeInjury || 0) - 100);
                 log(`✨ 神醫再世！${o.name} 的傷勢康復，且長期調養後體質恢復！`);
@@ -194,12 +223,29 @@ function useItem(player, itemInfo, aiTarget = null) {
                     GAME_STATE.isWaitingForAction = false;
                     return;
                 }
-                commitItemUse();
-
                 const shieldIndex = targetPlayer.items.findIndex(it => it.id === 6);
-                if (shieldIndex !== -1) {
+                const isBlocked = shieldIndex !== -1;
+                commitItemUse({
+                    subtitle: isBlocked
+                        ? `火攻【${targetLand.name}】・遭八卦護盾攔截`
+                        : `烈火焚燒【${targetLand.name}】・建設減半！`,
+                    targetPlayerId: targetPlayer.id,
+                    cellId: targetLand.id,
+                    blocked: isBlocked
+                });
+
+                if (isBlocked) {
                     log(`🛡️ 【無懈可擊】！${targetPlayer.name} 識破了計謀，道具抵消！`);
-                    if (window.SoundFX) window.SoundFX.playShieldBlock();
+                    if (typeof playItemAnimation === 'function') {
+                        playItemAnimation(6, targetPlayer, {
+                            subtitle: `護住【${targetLand.name}】・化解火攻！`,
+                            targetPlayerId: targetPlayer.id,
+                            cellId: targetLand.id,
+                            isPassive: true
+                        });
+                    } else if (window.SoundFX) {
+                        window.SoundFX.playShieldBlock();
+                    }
                     consumeItem(targetPlayer, shieldIndex);
                     GAME_STATE.isWaitingForAction = false;
                     return;
@@ -243,12 +289,12 @@ function useItem(player, itemInfo, aiTarget = null) {
                 GAME_STATE.isWaitingForAction = false;
                 return;
             }
-            // 先扣除天下為公本身，避免後續其他玩家（或索引異動）導致刪錯道具
-            commitItemUse();
-            player.item9UseCount = (player.item9UseCount || 0) + 1;
             const activePids = GAME_STATE.activePlayers.filter(pid => !GAME_STATE.players[pid].isBankrupt);
             const totalMoney = activePids.reduce((sum, pid) => sum + GAME_STATE.players[pid].money, 0);
             const share = Math.floor(totalMoney / activePids.length);
+            // 先扣除天下為公本身，避免後續其他玩家（或索引異動）導致刪錯道具
+            commitItemUse({ subtitle: `均富天下・各方基準金庫 $${share}` });
+            player.item9UseCount = (player.item9UseCount || 0) + 1;
             log(`⚖️ 【天下為公】！${player.name} 宣告財富共享，各方主公重新整理金庫，基準金額為 $${share}！ (剩餘發動次數: ${3 - player.item9UseCount})`);
 
             activePids.forEach(pid => {
@@ -257,6 +303,15 @@ function useItem(player, itemInfo, aiTarget = null) {
                     const shieldIndex = targetP.items.findIndex(it => it.id === 6);
                     if (shieldIndex !== -1) {
                         log(`🛡️ 【無懈可擊】！${targetP.name} 手握重金並識破了共產計畫，消耗道具成功保住了財產！`);
+                        if (typeof playItemAnimation === 'function') {
+                            playItemAnimation(6, targetP, {
+                                subtitle: `保住金庫・抵禦天下為公！`,
+                                targetPlayerId: targetP.id,
+                                isPassive: true
+                            });
+                        } else if (window.SoundFX) {
+                            window.SoundFX.playShieldBlock();
+                        }
                         consumeItem(targetP, shieldIndex);
                         return;
                     }
@@ -275,7 +330,10 @@ function useItem(player, itemInfo, aiTarget = null) {
                     GAME_STATE.isWaitingForAction = false;
                     return;
                 }
-                commitItemUse();
+                commitItemUse({
+                    subtitle: `天降甘霖・【${o.name}】將星重燃復甦！`,
+                    officerId: o.id
+                });
                 o.isDead = false;
                 o.injuryRate = 0;
                 o.cumulativeInjury = 0;
@@ -294,11 +352,16 @@ function useItem(player, itemInfo, aiTarget = null) {
         }
 
         case 11: { // 離間之計
-            commitItemUse();
+            const hadAlliance = GAME_STATE.alliance.length > 0;
+            const allianceNames = hadAlliance ? GAME_STATE.alliance.map(id => GAME_STATE.players[id].name).join('、') : '';
+            commitItemUse({
+                subtitle: hadAlliance
+                    ? `瓦解【${allianceNames}】同盟・15 回合禁盟`
+                    : '流言蜚語・天下 15 回合無法結盟'
+            });
             log(`📜 【離間之計】！${player.name} 散布謠言，挑撥各方關係！`);
-            if (GAME_STATE.alliance.length > 0) {
-                const names = GAME_STATE.alliance.map(id => GAME_STATE.players[id].name).join('、');
-                log(`💔 「同盟瓦解」 —— 受流言蜚語影響，${names} 的同盟關係徹底破裂！`);
+            if (hadAlliance) {
+                log(`💔 「同盟瓦解」 —— 受流言蜚語影響，${allianceNames} 的同盟關係徹底破裂！`);
                 GAME_STATE.alliance = [];
                 updateAllianceUI();
             }
@@ -350,6 +413,13 @@ function checkPassiveHeal(player) {
     const o = getOfficer(target.id);
 
     log(`💊 【迴光返照 · 被動】${player.name} 的 ${o.name} 傷勢危急 (${o.injuryRate}%)，自動施放神醫妙術！`);
+    if (typeof playItemAnimation === 'function') {
+        playItemAnimation(7, player, {
+            subtitle: `被動護主・神醫治癒【${o.name}】`,
+            officerId: o.id,
+            isPassive: true
+        });
+    }
     o.injuryRate = 0;
     o.cumulativeInjury = Math.max(0, (o.cumulativeInjury || 0) - 100);
     log(`✨ ${o.name} 傷勢康復，重煥鬥志！`);
@@ -609,7 +679,8 @@ function renderInventory(player) {
                 <div class="item-icon-box">${iconSvg}</div>
                 <div class="item-card-body">
                     <div class="item-card-head">
-                        <strong>${item.name}</strong>${extraDesc}${cooldownTag}
+                        <span><strong>${item.name}</strong>${extraDesc}${cooldownTag}</span>
+                        <button type="button" class="item-preview-btn" title="觀摩計謀動畫" onclick="event.stopPropagation(); if (typeof previewStratagemAnimation === 'function') previewStratagemAnimation(${item.id}, ${player.id});">▶ 演武</button>
                     </div>
                     <div class="item-card-desc">${item.desc}</div>
                 </div>
@@ -826,7 +897,10 @@ function showChanganShopModal(player) {
                     <div class="item-card-body">
                         <div class="item-card-head">
                             <strong>${item.name}</strong>
-                            <span style="color:#b52a23; font-size:0.76rem; font-weight:700;">${disableReason}</span>
+                            <div class="item-card-head-right">
+                                <span style="color:#b52a23; font-size:0.76rem; font-weight:700;">${disableReason}</span>
+                                <button type="button" class="item-preview-btn" title="觀摩計謀動畫" onclick="event.stopPropagation(); if (typeof previewStratagemAnimation === 'function') previewStratagemAnimation(${item.id}, ${player.id});">▶ 演武</button>
+                            </div>
                         </div>
                         <div class="item-card-desc">${item.desc}</div>
                     </div>
@@ -838,7 +912,10 @@ function showChanganShopModal(player) {
                     <div class="item-card-body">
                         <div class="item-card-head">
                             <strong>${item.name}</strong>
-                            <span class="item-card-price">$${item.price}</span>
+                            <div class="item-card-head-right">
+                                <span class="item-card-price">$${item.price}</span>
+                                <button type="button" class="item-preview-btn" title="觀摩計謀動畫" onclick="event.stopPropagation(); if (typeof previewStratagemAnimation === 'function') previewStratagemAnimation(${item.id}, ${player.id});">▶ 演武</button>
+                            </div>
                         </div>
                         <div class="item-card-desc">${item.desc}</div>
                     </div>

@@ -285,7 +285,10 @@ function initGame() {
                     const itemIdx = currentSiegePlayer.items.findIndex(it => it.id === 5);
                     if (itemIdx !== -1) {
                         consumeItem(currentSiegePlayer, itemIdx);
-                        playItemAnimation("臨陣磨槍", currentSiegePlayer.name);
+                        playItemAnimation(5, currentSiegePlayer, {
+                            subtitle: '礪刃生輝・攻城全軍能力 +10%',
+                            cellId: currentSiegeCityId
+                        });
                         log(`🔥 士氣大振！${currentSiegePlayer.name} 使用了「臨陣磨槍」，全軍能力提升 10%！`);
                         consumedBuff = true;
                     }
@@ -1023,7 +1026,10 @@ function triggerLandEvent(player, landInfo) {
                 const itemIdx = player.items.findIndex(it => it.id === 5);
                 if (itemIdx !== -1) {
                     consumeItem(player, itemIdx);
-                    playItemAnimation("臨陣磨槍", player.name);
+                    playItemAnimation(5, player, {
+                        subtitle: `猛攻【${landInfo.name}】・全軍能力 +10%`,
+                        cellId: landInfo.id
+                    });
                     log(`🔥 士氣大振！[電腦] ${player.name} 使用了「臨陣磨槍」，全軍能力提升 10%！`);
                     useBuff = true;
                 }
@@ -1794,8 +1800,41 @@ function playRecruitAnimation(officerName, playerName) {
     }, 1200);
 }
 
-// Phase 68: AI 使用道具動畫
-function playItemAnimation(itemName, playerName) {
+// Phase 68: 錦囊計謀專屬水墨動畫 (支援人類與 AI、主動與被動)
+function playItemAnimation(itemOrName, playerOrName, opts = {}) {
+    let itemObj = null;
+    if (itemOrName && typeof itemOrName === 'object') {
+        itemObj = itemOrName;
+    } else if (typeof itemOrName === 'number' && typeof ITEMS_DATA !== 'undefined' && ITEMS_DATA[itemOrName]) {
+        itemObj = ITEMS_DATA[itemOrName];
+    } else if (typeof itemOrName === 'string' && typeof ITEMS_DATA !== 'undefined') {
+        itemObj = Object.values(ITEMS_DATA).find(it => it.name === itemOrName) || { id: 0, name: itemOrName };
+    } else {
+        itemObj = { id: Number(itemOrName) || 0, name: String(itemOrName || '錦囊妙計') };
+    }
+
+    let playerObj = null;
+    if (playerOrName && typeof playerOrName === 'object') {
+        playerObj = playerOrName;
+    } else if (typeof playerOrName === 'string' && typeof GAME_STATE !== 'undefined' && GAME_STATE.players) {
+        playerObj = Object.values(GAME_STATE.players).find(p => p && p.name === playerOrName) || { id: 0, name: playerOrName };
+    } else {
+        playerObj = { id: 0, name: String(playerOrName || '主公') };
+    }
+
+    if (typeof window.renderStratagemCutIn === 'function') {
+        window.renderStratagemCutIn(itemObj, playerObj, opts);
+        return;
+    }
+
+    // Fallback for environments where visuals.js is not loaded
+    if (window.SoundFX && !opts.skipSound) {
+        if (Number(itemObj.id) === 6 && typeof window.SoundFX.playShieldBlock === 'function') {
+            window.SoundFX.playShieldBlock();
+        } else if (typeof window.SoundFX.playItemUse === 'function') {
+            window.SoundFX.playItemUse(Number(itemObj.id));
+        }
+    }
     const overlay = document.createElement('div');
     overlay.style.cssText = `
         position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
@@ -1806,14 +1845,15 @@ function playItemAnimation(itemName, playerName) {
     overlay.innerHTML = `
         <div style="color: #ff5252; font-size: 2.5vw; text-shadow: 0 0 10px #ff5252; margin-bottom: 20px; font-family: 'Noto Serif TC', serif;">✨ 施展奇謀 ✨</div>
         <div style="color: white; font-size: 4vw; text-shadow: 0 0 20px rgba(255,255,255,0.5); transform: scale(0.6); transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
-            <span style="color: #64b5f6;">${playerName}</span> 使用了錦囊 <span style="color: #ffeb3b;">【${itemName}】</span>
+            <span style="color: #64b5f6;">${playerObj.name}</span> 使用了錦囊 <span style="color: #ffeb3b;">【${itemObj.name}】</span>
         </div>
     `;
     document.body.appendChild(overlay);
 
     requestAnimationFrame(() => {
         overlay.style.opacity = '1';
-        overlay.querySelector('div:last-child').style.transform = 'scale(1)';
+        const inner = overlay.querySelector('div:last-child');
+        if (inner) inner.style.transform = 'scale(1)';
     });
 
     setTimeout(() => {
@@ -2982,7 +3022,7 @@ function restoreUI() {
     
     if (typeof playItemAnimation === 'function') {
         const origItem = playItemAnimation;
-        playItemAnimation = (...args) => enqueueAnimation(1200, () => origItem(...args));
+        playItemAnimation = (...args) => enqueueAnimation(1500, () => origItem(...args));
     }
     
     if (typeof playAllianceAnimation === 'function') {

@@ -397,7 +397,16 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
 
         if (shieldIndex !== -1) {
             log(`🛡️ 【無懈可擊】！${defenderPlayer.name} 識破了敵方的臨陣磨槍，加成無效！`);
-            if (window.SoundFX) window.SoundFX.playShieldBlock();
+            if (typeof playItemAnimation === 'function') {
+                playItemAnimation(6, defenderPlayer, {
+                    subtitle: `識破【${attacker.name}】的臨陣磨槍！`,
+                    targetPlayerId: defenderPlayer.id,
+                    cellId: landInfo ? landInfo.id : -1,
+                    isPassive: true
+                });
+            } else if (window.SoundFX) {
+                window.SoundFX.playShieldBlock();
+            }
             consumeItem(defenderPlayer, shieldIndex);
         } else {
             log(`🔥 【臨陣磨槍】發動！攻城方全能力提升 10%！`);
