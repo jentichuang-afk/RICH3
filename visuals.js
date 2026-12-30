@@ -458,29 +458,38 @@ function initInkAtmosphere() {
     resize();
     window.addEventListener('resize', resize);
 
-    // 淡墨煙嵐團
-    const mists = Array.from({ length: 6 }, (_, i) => ({
+    // 淡墨煙嵐團（精簡數量降低 GPU 填充負擔）
+    const mists = Array.from({ length: 4 }, (_, i) => ({
         x: Math.random() * (width || 1200),
-        y: (height || 800) * (0.12 + i * 0.15),
-        r: 180 + Math.random() * 180,
-        vx: 0.12 + Math.random() * 0.18,
-        alpha: 0.025 + Math.random() * 0.025
+        y: (height || 800) * (0.16 + i * 0.22),
+        r: 170 + Math.random() * 140,
+        vx: 0.3 + Math.random() * 0.35,
+        alpha: 0.025 + Math.random() * 0.02
     }));
 
     // 飄落朱砂梅花瓣
-    const petals = Array.from({ length: 16 }, () => ({
+    const petals = Array.from({ length: 12 }, () => ({
         x: Math.random() * (width || 1200),
         y: Math.random() * (height || 800),
         size: 3 + Math.random() * 4,
-        vx: -0.25 - Math.random() * 0.35,
-        vy: 0.25 + Math.random() * 0.45,
+        vx: -0.5 - Math.random() * 0.6,
+        vy: 0.5 + Math.random() * 0.8,
         angle: Math.random() * Math.PI * 2,
-        vAngle: (Math.random() - 0.5) * 0.03,
-        alpha: 0.22 + Math.random() * 0.28
+        vAngle: (Math.random() - 0.5) * 0.06,
+        alpha: 0.22 + Math.random() * 0.26
     }));
 
-    let animId = null;
-    const draw = () => {
+    let lastFrameTime = 0;
+    const FRAME_INTERVAL = 42; // ~24fps，柔和飄落且不搶佔音訊執行緒資源
+
+    const draw = (now) => {
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(draw);
+        }
+        if (document.hidden) return;
+        if (now && (now - lastFrameTime) < FRAME_INTERVAL) return;
+        lastFrameTime = now || 0;
+
         ctx.clearRect(0, 0, width, height);
 
         // 繪製流動淡墨雲霧
@@ -498,7 +507,7 @@ function initInkAtmosphere() {
 
         // 繪製飄落梅花瓣
         petals.forEach(p => {
-            p.x += p.vx + Math.sin(p.y * 0.01) * 0.2;
+            p.x += p.vx + Math.sin(p.y * 0.01) * 0.35;
             p.y += p.vy;
             p.angle += p.vAngle;
             if (p.y > height + 10) { p.y = -10; p.x = Math.random() * width; }
@@ -513,12 +522,10 @@ function initInkAtmosphere() {
             ctx.fill();
             ctx.restore();
         });
-
-        animId = requestAnimationFrame(draw);
     };
 
     if (typeof requestAnimationFrame === 'function') {
-        animId = requestAnimationFrame(draw);
+        requestAnimationFrame(draw);
     }
 }
 
