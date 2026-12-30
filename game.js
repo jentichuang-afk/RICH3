@@ -238,6 +238,7 @@ function initGame() {
                 officer.garrisonCityId = null;
                 officer.garrisonStreakTurns = 0;
                 officer.garrisonDefenseWins = 0;
+                officer.garrisonTollCollections = 0;
                 GAME_STATE.players[officer.faction].officers.push(officer.id);
             } else {
                 console.warn(`跳過無效武將資料或陣營:`, officer);
@@ -428,7 +429,8 @@ function initGame() {
                                 if (!isHomeCity && o.garrisonCityId === landInfo.id) {
                                     const reqT = typeof HOME_CITY_UNLOCK_TURNS !== 'undefined' ? HOME_CITY_UNLOCK_TURNS : 10;
                                     const reqW = typeof HOME_CITY_UNLOCK_DEFENSE_WINS !== 'undefined' ? HOME_CITY_UNLOCK_DEFENSE_WINS : 3;
-                                    skills.push(`<span style="color:#0e6b78; font-weight:bold;">🛡️ 連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守勝 ${o.garrisonDefenseWins || 0}/${reqW}</span>`);
+                                    const reqToll = typeof HOME_CITY_UNLOCK_TOLL_COUNT !== 'undefined' ? HOME_CITY_UNLOCK_TOLL_COUNT : 3;
+                                    skills.push(`<span style="color:#0e6b78; font-weight:bold;">🛡️ 連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守勝 ${o.garrisonDefenseWins || 0}/${reqW}・收費 ${o.garrisonTollCollections || 0}/${reqToll}</span>`);
                                 }
                                 let nameDisplay = isHomeCity ? `<span style="color:#0e6b78; font-weight:bold;">🏠 ${o.name}</span>` : o.name;
                                 const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', true) : '';
@@ -468,7 +470,7 @@ function initGame() {
                             .map(o => o.name);
                     if (homeOfficers.length > 0) {
                         info += `<div style="margin-top: 14px; padding: 10px; background: rgba(14, 107, 120, 0.08); border-left: 4px solid #0e6b78; border-radius: 4px;">`;
-                        info += `<p style="color: #0e6b78; font-weight: bold; margin-bottom: 4px; font-size: 0.9rem;">🏠 專屬故地加成英雄 (戰鬥全能力 +5%｜連續鎮守10回且守勝3次亦可習得★)</p>`;
+                        info += `<p style="color: #0e6b78; font-weight: bold; margin-bottom: 4px; font-size: 0.9rem;">🏠 專屬故地加成英雄 (戰鬥全能力 +5%｜連續鎮守10回且守勝3次或收過路費3次亦可習得★)</p>`;
                         info += `<p style="font-size: 0.86rem; color: #2f2820; line-height: 1.45; margin-bottom: 0;">${homeOfficers.join('、')}</p>`;
                         info += `</div>`;
                     }
@@ -890,7 +892,7 @@ function triggerLandEvent(player, landInfo) {
                 let veteranDefenders = aliveOfficers.filter(id => {
                     if (isHome(id)) return false;
                     const o = getOfficer(id);
-                    return o && originalDefenders.includes(id) && (o.injuryRate || 0) <= 50 && ((o.garrisonStreakTurns || 0) > 0 || (o.garrisonDefenseWins || 0) > 0);
+                    return o && originalDefenders.includes(id) && (o.injuryRate || 0) <= 50 && ((o.garrisonStreakTurns || 0) > 0 || (o.garrisonDefenseWins || 0) > 0 || (o.garrisonTollCollections || 0) > 0);
                 });
                 let otherOfficers = aliveOfficers.filter(id => !isHome(id) && !veteranDefenders.includes(id));
                 // 其餘武將打亂順序
@@ -1058,7 +1060,7 @@ function triggerLandEvent(player, landInfo) {
                 setTimeout(() => { executeSiege(player, landInfo, bestTeam, useBuff); }, 1500);
             } else {
                 log(`[電腦] ${player.name} 評估軍力不足以攻下 ${landInfo.name}，決定繳交過路費。`);
-                setTimeout(() => { payToll(player, owner, toll); }, 1500);
+                setTimeout(() => { payToll(player, owner, toll, landInfo); }, 1500);
             }
         } else {
             const canSiege = player.officers.some(id => {
@@ -1098,7 +1100,7 @@ function triggerLandEvent(player, landInfo) {
             showModal(
                 `抵達 ${landInfo.name} (擁有者: ${owner.name})`,
                 `過路費: $${getCityToll(landInfo)}。<br>您要支付過路費，還是發起攻城？<br>${defInfoHtml}<br>(若攻城失敗需支付雙倍 $${getCityToll(landInfo) * 2})`,
-                () => { payToll(player, owner, toll); },
+                () => { payToll(player, owner, toll, landInfo); },
                 canSiege ? () => {
                     showOfficerModal(
                         `發起攻城 - ${landInfo.name}`,
@@ -1107,7 +1109,7 @@ function triggerLandEvent(player, landInfo) {
                         (selectedIds, consumedBuff) => {
                             executeSiege(player, landInfo, selectedIds, consumedBuff);
                         },
-                        () => { log(`我軍取消了進攻 ${landInfo.name} 的計畫，改為繳交軍費。`); payToll(player, owner, toll); },
+                        () => { log(`我軍取消了進攻 ${landInfo.name} 的計畫，改為繳交軍費。`); payToll(player, owner, toll, landInfo); },
                         true, // showCancelBtn
                         true, // isSiege
                         landInfo.defenders,
@@ -1172,12 +1174,23 @@ function executeBuyLand(player, landInfo, selectedIds) {
 // (getBestSiegeTeam 、 executeSiege 已移至 combat_engine.js)
 
 // 付費處理
-function payToll(payer, receiver, toll) {
+function payToll(payer, receiver, toll, landInfo = null) {
     try {
         // 直接扣掉全額，允許現金變成負數（負數 = 欠債）
         updateMoney(payer.id, -toll);
         updateMoney(receiver.id, toll);
         if (window.SoundFX) window.SoundFX.playCoin(false);
+
+        const targetLand = landInfo || (typeof MAP_DATA !== 'undefined' && payer ? MAP_DATA[payer.position] : null);
+        if (
+            toll > 0 &&
+            payer && receiver && payer.id !== receiver.id &&
+            targetLand && targetLand.type === 'LAND' &&
+            targetLand.owner === receiver.id &&
+            typeof recordTollCollectionForCity === 'function'
+        ) {
+            recordTollCollectionForCity(targetLand);
+        }
 
         if (payer.money < 0) {
             // 現金不足，負數代表欠多少
@@ -2085,7 +2098,8 @@ function renderSiegeOfficerList() {
         if (!isHomeCity && !o.isDead && currentSiegeCityId >= 0 && o.garrisonCityId === currentSiegeCityId) {
             const reqT = typeof HOME_CITY_UNLOCK_TURNS !== 'undefined' ? HOME_CITY_UNLOCK_TURNS : 10;
             const reqW = typeof HOME_CITY_UNLOCK_DEFENSE_WINS !== 'undefined' ? HOME_CITY_UNLOCK_DEFENSE_WINS : 3;
-            const prog = `<span style="color:#0e6b78; font-size:0.85em; font-weight:bold;">(連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守勝 ${o.garrisonDefenseWins || 0}/${reqW})</span>`;
+            const reqToll = typeof HOME_CITY_UNLOCK_TOLL_COUNT !== 'undefined' ? HOME_CITY_UNLOCK_TOLL_COUNT : 3;
+            const prog = `<span style="color:#0e6b78; font-size:0.85em; font-weight:bold;">(連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守勝 ${o.garrisonDefenseWins || 0}/${reqW}・收費 ${o.garrisonTollCollections || 0}/${reqToll})</span>`;
             skillText = skillText === '-' ? prog : `${skillText} ${prog}`;
         }
         let nameHtml = o.name;
@@ -2616,6 +2630,7 @@ function applySavedOfficerData(target, savedOfficer) {
     target.garrisonCityId = (savedOfficer.garrisonCityId !== undefined && savedOfficer.garrisonCityId !== null) ? Number(savedOfficer.garrisonCityId) : null;
     target.garrisonStreakTurns = Number(savedOfficer.garrisonStreakTurns) || 0;
     target.garrisonDefenseWins = Number(savedOfficer.garrisonDefenseWins) || 0;
+    target.garrisonTollCollections = Number(savedOfficer.garrisonTollCollections) || 0;
 }
 
 function loadGame() {

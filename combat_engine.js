@@ -124,6 +124,7 @@ const OFFICER_HOME_CITY = {
 // 連續鎮守獲得城池故地特技條件
 const HOME_CITY_UNLOCK_TURNS = 10;
 const HOME_CITY_UNLOCK_DEFENSE_WINS = 3;
+const HOME_CITY_UNLOCK_TOLL_COUNT = 3;
 
 /**
  * 取得武將擁有的所有故地城池 ID（先天故地 + 鎮守習得的複數故地，去重）
@@ -181,6 +182,7 @@ function resetOfficerGarrison(officerOrId) {
     o.garrisonCityId = null;
     o.garrisonStreakTurns = 0;
     o.garrisonDefenseWins = 0;
+    o.garrisonTollCollections = 0;
 }
 
 /**
@@ -194,6 +196,7 @@ function startOfficerGarrison(officerOrId, cityId) {
         o.garrisonCityId = targetId;
         o.garrisonStreakTurns = 0;
         o.garrisonDefenseWins = 0;
+        o.garrisonTollCollections = 0;
     }
 }
 
@@ -218,13 +221,14 @@ function syncCityGarrisonChange(cityId, previousIds = [], nextIds = []) {
                 o.garrisonCityId = Number(cityId);
                 o.garrisonStreakTurns = o.garrisonStreakTurns || 0;
                 o.garrisonDefenseWins = o.garrisonDefenseWins || 0;
+                o.garrisonTollCollections = o.garrisonTollCollections || 0;
             }
         }
     });
 }
 
 /**
- * 檢查並頒發城池故地特技（需於同一城池連續鎮守 >= 10 回合，且期間贏得 >= 3 次守城戰）
+ * 檢查並頒發城池故地特技（需於同一城池連續鎮守 >= 10 回合，且期間贏得 >= 3 次守城戰或收取 >= 3 次對方過路費）
  */
 function checkAndGrantHomeCity(officer, landInfo) {
     if (!officer || officer.isDead || !landInfo || landInfo.type !== 'LAND') return false;
@@ -234,12 +238,23 @@ function checkAndGrantHomeCity(officer, landInfo) {
 
     const streak = officer.garrisonStreakTurns || 0;
     const wins = officer.garrisonDefenseWins || 0;
-    if (streak >= HOME_CITY_UNLOCK_TURNS && wins >= HOME_CITY_UNLOCK_DEFENSE_WINS) {
+    const tolls = officer.garrisonTollCollections || 0;
+    const metDefenseWins = wins >= HOME_CITY_UNLOCK_DEFENSE_WINS;
+    const metTollCount = tolls >= HOME_CITY_UNLOCK_TOLL_COUNT;
+    if (streak >= HOME_CITY_UNLOCK_TURNS && (metDefenseWins || metTollCount)) {
         if (!Array.isArray(officer.earnedHomeCities)) officer.earnedHomeCities = [];
         if (!officer.earnedHomeCities.includes(cityId)) {
             officer.earnedHomeCities.push(cityId);
         }
-        log(`🏰 【故地名將】${officer.name} 連續鎮守 ${landInfo.name} 達 ${streak} 回合並贏得 ${wins} 次守城戰，領悟【${landInfo.name}故地】特技（該城戰鬥全能力 +5%）！`);
+        let reasonText = '';
+        if (metDefenseWins && metTollCount) {
+            reasonText = `贏得 ${wins} 次守城戰並收取 ${tolls} 次敵軍過路費`;
+        } else if (metDefenseWins) {
+            reasonText = `贏得 ${wins} 次守城戰`;
+        } else {
+            reasonText = `收取 ${tolls} 次敵軍過路費`;
+        }
+        log(`🏰 【故地名將】${officer.name} 連續鎮守 ${landInfo.name} 達 ${streak} 回合並${reasonText}，領悟【${landInfo.name}故地】特技（該城戰鬥全能力 +5%）！`);
         if (typeof playHomeCityUnlockAnimation === 'function') {
             playHomeCityUnlockAnimation(officer.name, landInfo.name);
         }
@@ -274,6 +289,7 @@ function updateGarrisonTenuresForPlayer(player) {
                     o.garrisonCityId = land.id;
                     o.garrisonStreakTurns = 1;
                     o.garrisonDefenseWins = 0;
+                    o.garrisonTollCollections = 0;
                 }
                 checkAndGrantHomeCity(o, land);
             });
@@ -309,6 +325,7 @@ function recordDefenseVictoryForCity(defendingIds, landInfo) {
             o.garrisonCityId = landInfo.id;
             o.garrisonStreakTurns = o.garrisonStreakTurns || 0;
             o.garrisonDefenseWins = 0;
+            o.garrisonTollCollections = 0;
         }
         o.garrisonDefenseWins = (o.garrisonDefenseWins || 0) + 1;
         if (checkAndGrantHomeCity(o, landInfo)) {
@@ -318,8 +335,33 @@ function recordDefenseVictoryForCity(defendingIds, landInfo) {
     return unlocked;
 }
 
+/**
+ * 敵方繳交過路費時，為該城仍存活駐守的武將累積連續鎮守期間的過路費收費次數並檢查故地解鎖
+ * @returns {Array<Object>} 本次收費新領悟該城故地特技的武將陣列
+ */
+function recordTollCollectionForCity(landInfo) {
+    const unlocked = [];
+    if (!landInfo || landInfo.type !== 'LAND' || !Array.isArray(landInfo.defenders)) return unlocked;
+    landInfo.defenders.forEach(id => {
+        const o = getOfficer(id);
+        if (!o || o.isDead) return;
+        if (o.garrisonCityId !== landInfo.id) {
+            o.garrisonCityId = landInfo.id;
+            o.garrisonStreakTurns = o.garrisonStreakTurns || 0;
+            o.garrisonDefenseWins = 0;
+            o.garrisonTollCollections = 0;
+        }
+        o.garrisonTollCollections = (o.garrisonTollCollections || 0) + 1;
+        if (checkAndGrantHomeCity(o, landInfo)) {
+            unlocked.push(o);
+        }
+    });
+    return unlocked;
+}
+
 window.HOME_CITY_UNLOCK_TURNS = HOME_CITY_UNLOCK_TURNS;
 window.HOME_CITY_UNLOCK_DEFENSE_WINS = HOME_CITY_UNLOCK_DEFENSE_WINS;
+window.HOME_CITY_UNLOCK_TOLL_COUNT = HOME_CITY_UNLOCK_TOLL_COUNT;
 window.getOfficerHomeCities = getOfficerHomeCities;
 window.hasHomeCity = hasHomeCity;
 window.getHomeCityOfficers = getHomeCityOfficers;
@@ -329,6 +371,7 @@ window.syncCityGarrisonChange = syncCityGarrisonChange;
 window.checkAndGrantHomeCity = checkAndGrantHomeCity;
 window.updateGarrisonTenuresForPlayer = updateGarrisonTenuresForPlayer;
 window.recordDefenseVictoryForCity = recordDefenseVictoryForCity;
+window.recordTollCollectionForCity = recordTollCollectionForCity;
 
 // 處理團隊特技光環加成
 function applyTeamSkills(teamIds, teamStats, enemyIds = [], isDefense = false, landInfo = null, isSimulation = false) {
@@ -569,7 +612,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
             // Ollama trash talk removed
 
             if (attacker.isBot) {
-                setTimeout(() => { payToll(attacker, defender, toll); }, 500);
+                setTimeout(() => { payToll(attacker, defender, toll, landInfo); }, 500);
             } else {
                 showModal(
                     displayName + " - " + charmer.name,
@@ -578,7 +621,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                     + "<p>" + flavorText + "！<br>我軍意志動搖，放棄攻城，僅繳交軍費 $" + toll + " 後離去。</p>"
                     + "<p style=\"color:#d32f2f; font-size: 0.9rem; margin-top: 10px;\">(※ " + charmer.name + " 因發動特技退敵，受傷程度增加 50%)</p>"
                     + "</div>",
-                    () => { payToll(attacker, defender, toll); },
+                    () => { payToll(attacker, defender, toll, landInfo); },
                     null, "繳交軍費", null
                 );
             }
@@ -1136,7 +1179,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                 defender.history = defender.history || { sieges: [], item_hits: {}, land_attacks: {} };
                 defender.history.land_attacks[attacker.id] = (defender.history.land_attacks[attacker.id] || 0) + 1;
 
-                payToll(attacker, defender, penalty);
+                payToll(attacker, defender, penalty, landInfo);
             }
         },
         null, '確認戰果', null
