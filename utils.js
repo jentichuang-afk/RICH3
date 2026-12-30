@@ -66,6 +66,9 @@ function applyInjury(officer, dmg) {
             }
         }
 
+        if (typeof resetOfficerGarrison === 'function') {
+            resetOfficerGarrison(officer);
+        }
         log(`☠️ 【武將陣亡】${ownerName} 麾下的 ${officer.name} 傷勢累積達 500，不幸陣亡！`);
         playDeathAnimation(officer.name);
         updateOfficerCountUI(1); updateOfficerCountUI(2); updateOfficerCountUI(3); updateOfficerCountUI(4); updateOfficerCountUI(5);

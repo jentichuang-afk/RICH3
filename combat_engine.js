@@ -121,6 +121,215 @@ const OFFICER_HOME_CITY = {
     520: 16, // お市 -> 京都
 };
 
+// 連續鎮守獲得城池故地特技條件
+const HOME_CITY_UNLOCK_TURNS = 10;
+const HOME_CITY_UNLOCK_DEFENSE_WINS = 3;
+
+/**
+ * 取得武將擁有的所有故地城池 ID（先天故地 + 鎮守習得的複數故地，去重）
+ */
+function getOfficerHomeCities(officerOrId) {
+    const o = (officerOrId && typeof officerOrId === 'object') ? officerOrId : getOfficer(Number(officerOrId));
+    const id = o ? o.id : Number(officerOrId);
+    const result = [];
+    if (OFFICER_HOME_CITY[id] !== undefined) {
+        result.push(OFFICER_HOME_CITY[id]);
+    }
+    if (o && Array.isArray(o.earnedHomeCities)) {
+        o.earnedHomeCities.forEach(cid => {
+            const numId = Number(cid);
+            if (!Number.isNaN(numId) && !result.includes(numId)) {
+                result.push(numId);
+            }
+        });
+    }
+    return result;
+}
+
+/**
+ * 判斷武將是否擁有指定城池的故地特技（先天或後天鎮守習得）
+ */
+function hasHomeCity(officerOrId, cityId) {
+    if (cityId == null || cityId < 0) return false;
+    return getOfficerHomeCities(officerOrId).includes(Number(cityId));
+}
+
+/**
+ * 取得擁有指定城池故地特技的所有武將清單（含是否為鎮守習得標記）
+ */
+function getHomeCityOfficers(cityId) {
+    if (cityId == null || typeof OFFICERS_DATA === 'undefined') return [];
+    const targetId = Number(cityId);
+    const list = [];
+    OFFICERS_DATA.forEach(o => {
+        if (!o) return;
+        const innate = OFFICER_HOME_CITY[o.id] === targetId;
+        const earned = Array.isArray(o.earnedHomeCities) && o.earnedHomeCities.includes(targetId);
+        if (innate || earned) {
+            list.push({ officer: o, isEarned: earned && !innate });
+        }
+    });
+    return list;
+}
+
+/**
+ * 重置武將的連續鎮守紀錄（一旦離開該城池即中斷連續計算）
+ */
+function resetOfficerGarrison(officerOrId) {
+    const o = (officerOrId && typeof officerOrId === 'object') ? officerOrId : getOfficer(Number(officerOrId));
+    if (!o) return;
+    o.garrisonCityId = null;
+    o.garrisonStreakTurns = 0;
+    o.garrisonDefenseWins = 0;
+}
+
+/**
+ * 開始於指定城池連續鎮守（若原本已在該城池則保留連續紀錄）
+ */
+function startOfficerGarrison(officerOrId, cityId) {
+    const o = (officerOrId && typeof officerOrId === 'object') ? officerOrId : getOfficer(Number(officerOrId));
+    if (!o || o.isDead || cityId == null) return;
+    const targetId = Number(cityId);
+    if (o.garrisonCityId !== targetId) {
+        o.garrisonCityId = targetId;
+        o.garrisonStreakTurns = 0;
+        o.garrisonDefenseWins = 0;
+    }
+}
+
+/**
+ * 同步城池守軍異動：離開該城者重置連續鎮守，新駐守者從 0 起算，留守者保留連續紀錄
+ */
+function syncCityGarrisonChange(cityId, previousIds = [], nextIds = []) {
+    const prevSet = new Set(previousIds || []);
+    const nextSet = new Set(nextIds || []);
+    prevSet.forEach(id => {
+        if (!nextSet.has(id)) {
+            resetOfficerGarrison(id);
+        }
+    });
+    nextSet.forEach(id => {
+        if (!prevSet.has(id)) {
+            startOfficerGarrison(id, cityId);
+        } else {
+            // 留守原地：若先前紀錄遺失則補齊城池歸屬但不歸零既有累積
+            const o = getOfficer(id);
+            if (o && !o.isDead && o.garrisonCityId !== Number(cityId)) {
+                o.garrisonCityId = Number(cityId);
+                o.garrisonStreakTurns = o.garrisonStreakTurns || 0;
+                o.garrisonDefenseWins = o.garrisonDefenseWins || 0;
+            }
+        }
+    });
+}
+
+/**
+ * 檢查並頒發城池故地特技（需於同一城池連續鎮守 >= 10 回合，且期間贏得 >= 3 次守城戰）
+ */
+function checkAndGrantHomeCity(officer, landInfo) {
+    if (!officer || officer.isDead || !landInfo || landInfo.type !== 'LAND') return false;
+    const cityId = Number(landInfo.id);
+    if (hasHomeCity(officer, cityId)) return false;
+    if (officer.garrisonCityId !== cityId) return false;
+
+    const streak = officer.garrisonStreakTurns || 0;
+    const wins = officer.garrisonDefenseWins || 0;
+    if (streak >= HOME_CITY_UNLOCK_TURNS && wins >= HOME_CITY_UNLOCK_DEFENSE_WINS) {
+        if (!Array.isArray(officer.earnedHomeCities)) officer.earnedHomeCities = [];
+        if (!officer.earnedHomeCities.includes(cityId)) {
+            officer.earnedHomeCities.push(cityId);
+        }
+        log(`🏰 【故地名將】${officer.name} 連續鎮守 ${landInfo.name} 達 ${streak} 回合並贏得 ${wins} 次守城戰，領悟【${landInfo.name}故地】特技（該城戰鬥全能力 +5%）！`);
+        if (typeof playHomeCityUnlockAnimation === 'function') {
+            playHomeCityUnlockAnimation(officer.name, landInfo.name);
+        }
+        if (typeof showCenterToast === 'function') {
+            showCenterToast(`${officer.name} 領悟【${landInfo.name}故地】！`, '#0e6b78');
+        }
+        return true;
+    }
+    return false;
+}
+
+/**
+ * 每逢城主自身回合開始時，推進名下各城存活守將的連續鎮守回合數並檢查解鎖
+ */
+function updateGarrisonTenuresForPlayer(player) {
+    if (!player || player.isBankrupt || typeof MAP_DATA === 'undefined') return;
+    const stationedIds = new Set();
+
+    MAP_DATA.forEach(land => {
+        if (land.type === 'LAND' && land.owner === player.id && Array.isArray(land.defenders)) {
+            land.defenders.forEach(id => {
+                const o = getOfficer(id);
+                if (!o) return;
+                if (o.isDead) {
+                    resetOfficerGarrison(o);
+                    return;
+                }
+                stationedIds.add(o.id);
+                if (o.garrisonCityId === land.id) {
+                    o.garrisonStreakTurns = (o.garrisonStreakTurns || 0) + 1;
+                } else {
+                    o.garrisonCityId = land.id;
+                    o.garrisonStreakTurns = 1;
+                    o.garrisonDefenseWins = 0;
+                }
+                checkAndGrantHomeCity(o, land);
+            });
+        }
+    });
+
+    // 安全防呆：閒置清單中的武將不應保有鎮守連續紀錄
+    if (Array.isArray(player.officers)) {
+        player.officers.forEach(id => {
+            if (!stationedIds.has(id)) {
+                const o = getOfficer(id);
+                if (o && o.garrisonCityId != null) {
+                    resetOfficerGarrison(o);
+                }
+            }
+        });
+    }
+}
+
+/**
+ * 守城戰獲勝時，為該城仍存活駐守的武將累積連續鎮守期間的守城勝場並檢查故地解鎖
+ * @returns {Array<Object>} 本戰新領悟該城故地特技的武將陣列
+ */
+function recordDefenseVictoryForCity(defendingIds, landInfo) {
+    const unlocked = [];
+    if (!landInfo || landInfo.type !== 'LAND' || !Array.isArray(defendingIds)) return unlocked;
+    defendingIds.forEach(id => {
+        const o = getOfficer(id);
+        if (!o || o.isDead) return;
+        // 必須仍駐守於該城池（未在戰中陣亡遭移出）
+        if (!Array.isArray(landInfo.defenders) || !landInfo.defenders.includes(o.id)) return;
+        if (o.garrisonCityId !== landInfo.id) {
+            o.garrisonCityId = landInfo.id;
+            o.garrisonStreakTurns = o.garrisonStreakTurns || 0;
+            o.garrisonDefenseWins = 0;
+        }
+        o.garrisonDefenseWins = (o.garrisonDefenseWins || 0) + 1;
+        if (checkAndGrantHomeCity(o, landInfo)) {
+            unlocked.push(o);
+        }
+    });
+    return unlocked;
+}
+
+window.HOME_CITY_UNLOCK_TURNS = HOME_CITY_UNLOCK_TURNS;
+window.HOME_CITY_UNLOCK_DEFENSE_WINS = HOME_CITY_UNLOCK_DEFENSE_WINS;
+window.getOfficerHomeCities = getOfficerHomeCities;
+window.hasHomeCity = hasHomeCity;
+window.getHomeCityOfficers = getHomeCityOfficers;
+window.resetOfficerGarrison = resetOfficerGarrison;
+window.startOfficerGarrison = startOfficerGarrison;
+window.syncCityGarrisonChange = syncCityGarrisonChange;
+window.checkAndGrantHomeCity = checkAndGrantHomeCity;
+window.updateGarrisonTenuresForPlayer = updateGarrisonTenuresForPlayer;
+window.recordDefenseVictoryForCity = recordDefenseVictoryForCity;
+
 // 處理團隊特技光環加成
 function applyTeamSkills(teamIds, teamStats, enemyIds = [], isDefense = false, landInfo = null, isSimulation = false) {
     teamIds.forEach(id => {
@@ -144,10 +353,10 @@ function applyTeamSkills(teamIds, teamStats, enemyIds = [], isDefense = false, l
         }
     });
 
-    // 武將故地加成：只提升該武將個人的 5%，不可疊加
+    // 武將故地加成：支援先天與連續鎮守習得的複數故地，同城只提升該武將個人 5%，不可重複疊加
     if (landInfo && landInfo.id !== undefined) {
         teamIds.forEach(id => {
-            if (OFFICER_HOME_CITY[id] === landInfo.id) {
+            if (hasHomeCity(id, landInfo.id)) {
                 const o = getOfficer(id);
                 if (o && !o.isDead) {
                     for (let i = 1; i <= 6; i++) {
@@ -729,11 +938,27 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
         }
     });
 
+    let homeCityUnlockHtml = "";
+    if (!isAttackerWin) {
+        const unlockedOfficers = recordDefenseVictoryForCity(defendingIds, landInfo);
+        if (unlockedOfficers.length > 0) {
+            homeCityUnlockHtml = unlockedOfficers.map(o =>
+                `<div style="font-size: 14px; margin-top: 5px;">🏰 <strong>${o.name}</strong> 連續鎮守 ${landInfo.name} 達 ${o.garrisonStreakTurns} 回合並贏得 ${o.garrisonDefenseWins} 次守城戰，領悟【${landInfo.name}故地】特技（該城戰鬥全能力 +5%）！</div>`
+            ).join('');
+        }
+    }
+
     const versusHeader = (typeof buildSiegeVersusHeader === 'function')
         ? buildSiegeVersusHeader(attacker, defender, landInfo, statName, attackerScore, defenderScore, isAttackerWin, reversalProc, reversalSacrificeId)
         : '';
     let resultHtml = `${versusHeader}<div style="font-size:0.9rem; color:#4a4035; margin-bottom:6px;">擲出 ${statRoll} 點・比拚【${statName}】｜攻方 ${attackerScore} VS 守方加成後 ${defenderScore}</div>`;
     if (reversalHtml) resultHtml += reversalHtml;
+    if (homeCityUnlockHtml) {
+        resultHtml += `<div style="margin-top: 12px; padding: 9px; background: rgba(14, 107, 120, 0.14); border: 1.5px solid #0e6b78; border-radius: 5px; text-align:left;">
+            <div style="color: #0e6b78; font-weight: bold; margin-bottom: 4px;">【故地名將覺醒】</div>
+            ${homeCityUnlockHtml}
+        </div>`;
+    }
     if (growthHtml) {
         resultHtml += `<div style="margin-top: 12px; padding: 9px; background: rgba(45, 106, 79, 0.12); border: 1px solid #2d6a4f; border-radius: 5px; text-align:left;">
             <div style="color: #1b4332; font-weight: bold; margin-bottom: 4px;">【戰鬥成長】</div>
@@ -852,6 +1077,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                 endTurn();
             } else if (isAttackerWin) {
                 log(`🔥 攻城勝利！${attacker.name} 奪下 ${landInfo.name}！`);
+                defendingIds.forEach(id => resetOfficerGarrison(id));
                 returnOfficersUnique(defender, defendingIds);
                 updateOfficerCountUI(defender.id);
                 landInfo.owner = attacker.id;
@@ -864,6 +1090,8 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                     return o && o.isDead;
                 });
                 landInfo.defenders = survivingAttackers;
+                survivingAttackers.forEach(id => startOfficerGarrison(id, landInfo.id));
+                deadAttackers.forEach(id => resetOfficerGarrison(id));
                 returnOfficersUnique(attacker, deadAttackers);
                 updateOfficerCountUI(attacker.id);
                 if (landInfo.development && landInfo.development > 0 && Math.random() < 0.5) {

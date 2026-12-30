@@ -234,6 +234,10 @@ function initGame() {
 
         OFFICERS_DATA.forEach(officer => {
             if (officer && officer.faction && GAME_STATE.players[officer.faction]) {
+                if (!Array.isArray(officer.earnedHomeCities)) officer.earnedHomeCities = [];
+                officer.garrisonCityId = null;
+                officer.garrisonStreakTurns = 0;
+                officer.garrisonDefenseWins = 0;
                 GAME_STATE.players[officer.faction].officers.push(officer.id);
             } else {
                 console.warn(`跳過無效武將資料或陣營:`, officer);
@@ -418,7 +422,14 @@ function initGame() {
                                 let ss = getSuperSkillDescription(o);
                                 if (ss) skills.push(ss);
                                 info += `<tr style="border-bottom: 1px dotted var(--border-color); ${injuryClass}">`;
-                                let isHomeCity = (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] === landInfo.id);
+                                let isHomeCity = (typeof hasHomeCity === 'function')
+                                    ? hasHomeCity(o, landInfo.id)
+                                    : (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] === landInfo.id);
+                                if (!isHomeCity && o.garrisonCityId === landInfo.id) {
+                                    const reqT = typeof HOME_CITY_UNLOCK_TURNS !== 'undefined' ? HOME_CITY_UNLOCK_TURNS : 10;
+                                    const reqW = typeof HOME_CITY_UNLOCK_DEFENSE_WINS !== 'undefined' ? HOME_CITY_UNLOCK_DEFENSE_WINS : 3;
+                                    skills.push(`<span style="color:#0e6b78; font-weight:bold;">🛡️ 連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守勝 ${o.garrisonDefenseWins || 0}/${reqW}</span>`);
+                                }
                                 let nameDisplay = isHomeCity ? `<span style="color:#0e6b78; font-weight:bold;">🏠 ${o.name}</span>` : o.name;
                                 const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', true) : '';
                                 info += `<td style="padding: 5px 4px; font-weight:bold;"><div style="display:flex; align-items:center; gap:6px;">${ava}<span>${injuryIcon}${nameDisplay}</span></div></td>`;
@@ -447,15 +458,17 @@ function initGame() {
                     info += `</div>`;
                 }
 
-                if (typeof OFFICER_HOME_CITY !== 'undefined') {
-                    let homeOfficers = Object.keys(OFFICER_HOME_CITY)
-                        .filter(id => OFFICER_HOME_CITY[id] === landInfo.id)
-                        .map(id => getOfficer(parseInt(id)))
-                        .filter(o => o != null)
-                        .map(o => o.name);
+                if (typeof getHomeCityOfficers === 'function' || typeof OFFICER_HOME_CITY !== 'undefined') {
+                    let homeOfficers = (typeof getHomeCityOfficers === 'function')
+                        ? getHomeCityOfficers(landInfo.id).map(entry => entry.isEarned ? `${entry.officer.name}★` : entry.officer.name)
+                        : Object.keys(OFFICER_HOME_CITY)
+                            .filter(id => OFFICER_HOME_CITY[id] === landInfo.id)
+                            .map(id => getOfficer(parseInt(id)))
+                            .filter(o => o != null)
+                            .map(o => o.name);
                     if (homeOfficers.length > 0) {
                         info += `<div style="margin-top: 14px; padding: 10px; background: rgba(14, 107, 120, 0.08); border-left: 4px solid #0e6b78; border-radius: 4px;">`;
-                        info += `<p style="color: #0e6b78; font-weight: bold; margin-bottom: 4px; font-size: 0.9rem;">🏠 專屬故地加成英雄 (戰鬥全能力 +5%)</p>`;
+                        info += `<p style="color: #0e6b78; font-weight: bold; margin-bottom: 4px; font-size: 0.9rem;">🏠 專屬故地加成英雄 (戰鬥全能力 +5%｜連續鎮守10回且守勝3次亦可習得★)</p>`;
                         info += `<p style="font-size: 0.86rem; color: #2f2820; line-height: 1.45; margin-bottom: 0;">${homeOfficers.join('、')}</p>`;
                         info += `</div>`;
                     }
@@ -801,12 +814,12 @@ function triggerLandEvent(player, landInfo) {
                     // Phase 54: 強制 AI 派滿 3 名存活守城武將 (若兵力不足則全派)
                     let sendCount = Math.min(3, aliveOfficers.length);
                     
-                    // 選將邏輯：優先故地加成武將，其餘隨機選取
+                    // 選將邏輯：優先故地加成武將（含鎮守習得的故地），其餘隨機選取
                     let homeOfficers = aliveOfficers.filter(id =>
-                        (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id)
+                        (typeof hasHomeCity === 'function' ? hasHomeCity(id, landInfo.id) : (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id))
                     );
                     let otherOfficers = aliveOfficers.filter(id =>
-                        !(typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id)
+                        !(typeof hasHomeCity === 'function' ? hasHomeCity(id, landInfo.id) : (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id))
                     );
                     // 其餘武將打亂順序
                     otherOfficers.sort(() => Math.random() - 0.5);
@@ -861,8 +874,8 @@ function triggerLandEvent(player, landInfo) {
         if (player.isBot) {
             log(`${player.name} 回到自己的領地 ${landInfo.name}，軍心大振。`);
             
-            // AI 每次走到自己的城池時，都會重新調配武將，邏輯與佔領空城相同
-            // 先將所有守將退回閒置清單
+            // AI 每次走到自己的城池時，重新調配武將（優先保留故地將領與健康連守中的守將）
+            const originalDefenders = [...landInfo.defenders];
             player.officers.push(...landInfo.defenders);
             landInfo.defenders = [];
 
@@ -872,24 +885,30 @@ function triggerLandEvent(player, landInfo) {
             });
             let sendCount = Math.min(3, aliveOfficers.length);
             if (sendCount > 0) {
-                // 選將邏輯：優先故地加成武將，其餘隨機選取
-                let homeOfficers = aliveOfficers.filter(id =>
-                    (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id)
-                );
-                let otherOfficers = aliveOfficers.filter(id =>
-                    !(typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id)
-                );
+                const isHome = (id) => (typeof hasHomeCity === 'function' ? hasHomeCity(id, landInfo.id) : (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[id] === landInfo.id));
+                let homeOfficers = aliveOfficers.filter(id => isHome(id));
+                let veteranDefenders = aliveOfficers.filter(id => {
+                    if (isHome(id)) return false;
+                    const o = getOfficer(id);
+                    return o && originalDefenders.includes(id) && (o.injuryRate || 0) <= 50 && ((o.garrisonStreakTurns || 0) > 0 || (o.garrisonDefenseWins || 0) > 0);
+                });
+                let otherOfficers = aliveOfficers.filter(id => !isHome(id) && !veteranDefenders.includes(id));
                 // 其餘武將打亂順序
                 otherOfficers.sort(() => Math.random() - 0.5);
                 
-                let poolOfficers = [...homeOfficers, ...otherOfficers];
+                let poolOfficers = [...homeOfficers, ...veteranDefenders, ...otherOfficers];
                 let chosen = poolOfficers.slice(0, sendCount);
                 
                 landInfo.defenders = chosen;
                 player.officers = player.officers.filter(id => !chosen.includes(id));
+                if (typeof syncCityGarrisonChange === 'function') {
+                    syncCityGarrisonChange(landInfo.id, originalDefenders, chosen);
+                }
                 updateOfficerCountUI(player.id);
                 updateBoardUI();
                 log(`🔄 【調兵遣將】[電腦] ${player.name} 視察了 ${landInfo.name}，並重新部署了 ${chosen.length} 名武將駐守！`);
+            } else if (typeof syncCityGarrisonChange === 'function') {
+                syncCityGarrisonChange(landInfo.id, originalDefenders, []);
             }
 
             // AI 建設邏輯：若手頭現金充足 (目前資金大於 建設費 + $1000)，則自動進行建設
@@ -955,11 +974,14 @@ function triggerLandEvent(player, landInfo) {
 
                     showOfficerModal(
                         `更換守將 - ${landInfo.name}`,
-                        `請為 ${landInfo.name} 重新選擇 0~3 名武將駐防 (若不選將撤離所有守軍)`,
+                        `請為 ${landInfo.name} 重新選擇 0~3 名武將駐防 (若不選將撤離所有守軍；撤離將中斷連續鎮守紀錄)`,
                         player,
                         (selectedIds) => { // 確認
                             landInfo.defenders = selectedIds;
                             player.officers = player.officers.filter(id => !selectedIds.includes(id));
+                            if (typeof syncCityGarrisonChange === 'function') {
+                                syncCityGarrisonChange(landInfo.id, originalDefenders, selectedIds);
+                            }
                             updateOfficerCountUI(player.id);
                             updateBoardUI();
                             log(`${player.name} 重新指派了 ${selectedIds.length} 名武將駐守 ${landInfo.name}。`);
@@ -1109,6 +1131,9 @@ function executeBuyLand(player, landInfo, selectedIds) {
         // 轉移武將
         landInfo.defenders = selectedIds;
         player.officers = player.officers.filter(id => id != null && !selectedIds.includes(id));
+        if (typeof syncCityGarrisonChange === 'function') {
+            syncCityGarrisonChange(landInfo.id, [], selectedIds);
+        }
         updateOfficerCountUI(player.id);
 
         let priceDesc = `花費 $${currentPrice}`;
@@ -1231,6 +1256,7 @@ function tryEmergencySell(player, targetAmount = 1) {
             }
             if (lordEntry.isDefender) {
                 lordEntry.land.defenders = lordEntry.land.defenders.filter(id => id !== lordEntry.id);
+                if (typeof resetOfficerGarrison === 'function') resetOfficerGarrison(lordEntry.id);
             } else {
                 player.officers = player.officers.filter(id => id !== lordEntry.id);
             }
@@ -1249,6 +1275,7 @@ function tryEmergencySell(player, targetAmount = 1) {
         }
         if (toSell.isDefender) {
             toSell.land.defenders = toSell.land.defenders.filter(id => id !== toSell.id);
+            if (typeof resetOfficerGarrison === 'function') resetOfficerGarrison(toSell.id);
             log("💸 《兵諫自保》" + player.name + " 陷入困境，忍痛撤離守城武將 " + toSell.o.name + "，得金 $" + cost + "。" + toSell.o.name + " 重回在野...");
         } else {
             player.officers = player.officers.filter(id => id !== toSell.id);
@@ -1308,6 +1335,7 @@ function handleBankrupt(player) {
     const exileLiving = (ids) => {
         ids.forEach(id => {
             const o = getOfficer(id);
+            if (typeof resetOfficerGarrison === 'function') resetOfficerGarrison(id);
             if (o && !o.isDead && !GAME_STATE.changanOfficers.includes(id)) {
                 GAME_STATE.changanOfficers.push(id);
                 exiledCount++;
@@ -1603,6 +1631,11 @@ function endTurn() {
             // Phase 21: 執行武將復原判定
             healOfficers(nextPlayer);
 
+            // 連續鎮守城池回合數推進與故地特技領悟判定
+            if (typeof updateGarrisonTenuresForPlayer === 'function') {
+                updateGarrisonTenuresForPlayer(nextPlayer);
+            }
+
             // Phase 30: 結算政治稅收與過路費通膨
             processCityTaxesAndInflation(nextPlayer);
 
@@ -1700,6 +1733,35 @@ function playAwakeningAnimation(officerName, attrName) {
     document.body.appendChild(overlay);
 
     // 1.5秒後自動移除
+    setTimeout(() => {
+        if (overlay.parentNode) {
+            document.body.removeChild(overlay);
+        }
+    }, 1500);
+}
+
+// 播放「故地名將」連續鎮守領悟故地特技動畫
+function playHomeCityUnlockAnimation(officerName, cityName) {
+    if (window.SoundFX) window.SoundFX.playAwakening(false);
+    const overlay = document.createElement('div');
+    overlay.className = 'awakening-overlay';
+    overlay.style.background = 'radial-gradient(circle, rgba(14, 107, 120, 0.72) 0%, rgba(20, 14, 10, 0) 72%)';
+
+    const title = document.createElement('div');
+    title.className = 'awakening-title';
+    title.textContent = '故地名將';
+    title.style.textShadow = '0 0 20px #0e6b78, 0 4px 16px rgba(0, 0, 0, 0.75)';
+
+    const subtitle = document.createElement('div');
+    subtitle.className = 'awakening-subtitle';
+    subtitle.textContent = `${officerName} 鎮守有功，領悟【${cityName}故地】(+5%)！`;
+    subtitle.style.borderColor = '#4db6ac';
+    subtitle.style.color = '#e0f7fa';
+
+    overlay.appendChild(title);
+    overlay.appendChild(subtitle);
+    document.body.appendChild(overlay);
+
     setTimeout(() => {
         if (overlay.parentNode) {
             document.body.removeChild(overlay);
@@ -2017,7 +2079,15 @@ function renderSiegeOfficerList() {
             skillText += ` <span style="color:#e57373; font-size:0.85em;">(受傷 -${o.injuryRate}%)</span>`;
         }
 
-        let isHomeCity = (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] === currentSiegeCityId);
+        let isHomeCity = (typeof hasHomeCity === 'function')
+            ? hasHomeCity(o, currentSiegeCityId)
+            : (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] === currentSiegeCityId);
+        if (!isHomeCity && !o.isDead && currentSiegeCityId >= 0 && o.garrisonCityId === currentSiegeCityId) {
+            const reqT = typeof HOME_CITY_UNLOCK_TURNS !== 'undefined' ? HOME_CITY_UNLOCK_TURNS : 10;
+            const reqW = typeof HOME_CITY_UNLOCK_DEFENSE_WINS !== 'undefined' ? HOME_CITY_UNLOCK_DEFENSE_WINS : 3;
+            const prog = `<span style="color:#0e6b78; font-size:0.85em; font-weight:bold;">(連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守勝 ${o.garrisonDefenseWins || 0}/${reqW})</span>`;
+            skillText = skillText === '-' ? prog : `${skillText} ${prog}`;
+        }
         let nameHtml = o.name;
         if (isHomeCity) {
             nameHtml = `<span style="color:#0e6b78; font-weight:900;">🏠 ${o.name} (+5%)</span>`;
@@ -2459,6 +2529,14 @@ function renderEncyclopedia() {
         }
         let ssDesc = getSuperSkillDescription(o);
         if (ssDesc) skillParts.push(ssDesc);
+        if (Array.isArray(o.earnedHomeCities) && o.earnedHomeCities.length > 0) {
+            const names = o.earnedHomeCities
+                .map(cid => { const hl = MAP_DATA.find(l => l.id === cid); return hl ? hl.name : null; })
+                .filter(Boolean);
+            if (names.length > 0) {
+                skillParts.push(`<span style="color:#0e6b78; font-weight:bold;">🏠 鎮守故地：${names.join('、')} (+5%)</span>`);
+            }
+        }
 
         let skillHtml = skillParts.length > 0 ? skillParts.join('<br>') : "-";
         let winRateStr = o.battleCount > 0 ? Math.round((o.winCount / o.battleCount) * 100) + '%' : '-';
@@ -2532,6 +2610,14 @@ function saveGame() {
     }
 }
 
+function applySavedOfficerData(target, savedOfficer) {
+    Object.assign(target, savedOfficer);
+    target.earnedHomeCities = Array.isArray(savedOfficer.earnedHomeCities) ? [...savedOfficer.earnedHomeCities] : [];
+    target.garrisonCityId = (savedOfficer.garrisonCityId !== undefined && savedOfficer.garrisonCityId !== null) ? Number(savedOfficer.garrisonCityId) : null;
+    target.garrisonStreakTurns = Number(savedOfficer.garrisonStreakTurns) || 0;
+    target.garrisonDefenseWins = Number(savedOfficer.garrisonDefenseWins) || 0;
+}
+
 function loadGame() {
     try {
         const raw = localStorage.getItem('TR_RICH_SAVE');
@@ -2552,7 +2638,7 @@ function loadGame() {
         
         data.OFFICERS_DATA.forEach((savedOfficer) => {
             const target = OFFICERS_DATA.find(o => o.id === savedOfficer.id);
-            if (target) Object.assign(target, savedOfficer);
+            if (target) applySavedOfficerData(target, savedOfficer);
         });
 
         // 恢復 UI
@@ -2620,7 +2706,7 @@ function importGame(fileEvent) {
             
             data.OFFICERS_DATA.forEach((savedOfficer) => {
                 const target = OFFICERS_DATA.find(o => o.id === savedOfficer.id);
-                if (target) Object.assign(target, savedOfficer);
+                if (target) applySavedOfficerData(target, savedOfficer);
             });
             
             // 恢復 UI
@@ -2875,7 +2961,7 @@ async function loadFromSlot(fileName, fileId, slot) {
         });
         data.OFFICERS_DATA.forEach((savedOfficer) => {
             const target = OFFICERS_DATA.find(o => o.id === savedOfficer.id);
-            if (target) Object.assign(target, savedOfficer);
+            if (target) applySavedOfficerData(target, savedOfficer);
         });
 
         restoreUI();
@@ -3003,6 +3089,11 @@ function restoreUI() {
     if (typeof playAwakeningAnimation === 'function') {
         const origAwakening = playAwakeningAnimation;
         playAwakeningAnimation = (...args) => enqueueAnimation(1500, () => origAwakening(...args));
+    }
+
+    if (typeof playHomeCityUnlockAnimation === 'function') {
+        const origHomeUnlock = playHomeCityUnlockAnimation;
+        playHomeCityUnlockAnimation = (...args) => enqueueAnimation(1500, () => origHomeUnlock(...args));
     }
     
     if (typeof playBreakthroughAnimation === 'function') {

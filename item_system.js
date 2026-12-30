@@ -342,6 +342,7 @@ function useItem(player, itemInfo, aiTarget = null) {
                 MAP_DATA.forEach(land => {
                     if (land.defenders) land.defenders = land.defenders.filter(id => id !== o.id);
                 });
+                if (typeof resetOfficerGarrison === 'function') resetOfficerGarrison(o);
                 log(`🌟 天降甘霖！【${o.name}】獲得起死回生，積傷全數歸零，奇蹟復甦重新加入戰鬥！`);
                 updateOfficerCountUI(player.id);
                 GAME_STATE.isWaitingForAction = false;

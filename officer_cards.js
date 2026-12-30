@@ -414,12 +414,35 @@
                 }
             }
         }
+        const homeCityIds = (typeof getOfficerHomeCities === 'function')
+            ? getOfficerHomeCities(o)
+            : ((typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] !== undefined) ? [OFFICER_HOME_CITY[o.id]] : []);
+        const innateCityId = (typeof OFFICER_HOME_CITY !== 'undefined') ? OFFICER_HOME_CITY[o.id] : undefined;
         let homeCityName = '無';
-        if (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] !== undefined && typeof MAP_DATA !== 'undefined') {
-            const hl = MAP_DATA.find(l => l.id === OFFICER_HOME_CITY[o.id]);
-            if (hl) homeCityName = hl.name;
+        if (homeCityIds.length > 0 && typeof MAP_DATA !== 'undefined') {
+            const labels = homeCityIds.map(cid => {
+                const hl = MAP_DATA.find(l => l.id === cid);
+                if (!hl) return null;
+                return cid === innateCityId ? hl.name : `${hl.name}★`;
+            }).filter(Boolean);
+            if (labels.length > 0) homeCityName = labels.join('、');
         }
-        return { ownerId, locText, homeCityName };
+
+        let garrisonProgressText = '';
+        if (!o.isDead && o.garrisonCityId != null && typeof MAP_DATA !== 'undefined') {
+            const alreadyHome = typeof hasHomeCity === 'function'
+                ? hasHomeCity(o, o.garrisonCityId)
+                : homeCityIds.includes(o.garrisonCityId);
+            if (!alreadyHome) {
+                const gl = MAP_DATA.find(l => l.id === o.garrisonCityId);
+                if (gl) {
+                    const reqTurns = typeof HOME_CITY_UNLOCK_TURNS !== 'undefined' ? HOME_CITY_UNLOCK_TURNS : 10;
+                    const reqWins = typeof HOME_CITY_UNLOCK_DEFENSE_WINS !== 'undefined' ? HOME_CITY_UNLOCK_DEFENSE_WINS : 3;
+                    garrisonProgressText = `連守${gl.name} ${o.garrisonStreakTurns || 0}/${reqTurns}回・守勝 ${o.garrisonDefenseWins || 0}/${reqWins}`;
+                }
+            }
+        }
+        return { ownerId, locText, homeCityName, garrisonProgressText };
     }
 
     function getOfficerRarity(o) {
@@ -484,8 +507,19 @@
                 skillBlock += `<div class="oc-skill-item"><span class="oc-skill-tag oc-super-tag">天賦覺醒</span><div>${ss}</div></div>`;
             }
         }
+        if (Array.isArray(o.earnedHomeCities) && o.earnedHomeCities.length > 0 && typeof MAP_DATA !== 'undefined') {
+            const earnedNames = o.earnedHomeCities
+                .map(cid => {
+                    const hl = MAP_DATA.find(l => l.id === cid);
+                    return hl ? hl.name : null;
+                })
+                .filter(Boolean);
+            if (earnedNames.length > 0) {
+                skillBlock += `<div class="oc-skill-item"><span class="oc-skill-tag" style="background:#0e6b78;">鎮守故地</span><div>於 <strong>${earnedNames.join('、')}</strong> 戰鬥時個人全能力 +5%</div></div>`;
+            }
+        }
         if (!skillBlock) {
-            skillBlock = `<div class="oc-skill-empty">尚無專屬特技（單項能力達 95 可覺醒隱藏天賦）</div>`;
+            skillBlock = `<div class="oc-skill-empty">尚無專屬特技（單項能力達 95 可覺醒隱藏天賦，或連續鎮守城池 10 回合且守勝 3 次習得故地特技）</div>`;
         }
 
         const statNames = ['武力', '智力', '統率', '政治', '魅力', '運氣'];
@@ -528,6 +562,7 @@
                     <div class="oc-meta-pills">
                         <div class="oc-meta-pill">📍 ${status.locText}</div>
                         <div class="oc-meta-pill oc-home-pill">🏠 故地：${status.homeCityName} (+5%)</div>
+                        ${status.garrisonProgressText ? `<div class="oc-meta-pill" style="color:#7c4d0e; background:rgba(168,123,40,0.12); border-color:rgba(168,123,40,0.35);">🛡️ ${status.garrisonProgressText}</div>` : ''}
                     </div>
                     <div class="oc-health-row">
                         <span>健康度 ${healthPct}%</span>
