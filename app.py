@@ -46,7 +46,9 @@ try:
     items_js = load_file('items.js')
     officers_js = load_file('officers.js')
     utils_js = load_file('utils.js')
+    audio_js = load_file('audio.js')
     visuals_js = load_file('visuals.js')
+    officer_cards_js = load_file('officer_cards.js')
     combat_engine_js = load_file('combat_engine.js')
     item_system_js = load_file('item_system.js')
     ai_model_js = load_file('ai_model.js')
@@ -57,12 +59,14 @@ try:
     # 移除原本所有的外部「本地」 script 引入 (排除 http 開頭的 CDN)
     html_with_css = re.sub(r'<script[^>]*src=["\'](?!http).*?\.js["\'][^>]*></script>', '', html_with_css)
     
-    # 注意：officers.js、items.js、utils.js、visuals.js 等必須在 game.js 之前載入
+    # 注意：officers.js、items.js、utils.js、audio.js、visuals.js、officer_cards.js 等必須在 game.js 之前載入
     scripts = (
         f'<script>{items_js}</script>'
         f'<script>{officers_js}</script>'
         f'<script>{utils_js}</script>'
+        f'<script>{audio_js}</script>'
         f'<script>{visuals_js}</script>'
+        f'<script>{officer_cards_js}</script>'
         f'<script>{combat_engine_js}</script>'
         f'<script>{item_system_js}</script>'
         f'<script>{ai_model_js}</script>'

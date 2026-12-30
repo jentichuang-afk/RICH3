@@ -371,8 +371,9 @@ function initGame() {
                             if (OFFICER_SKILLS[o.id]) skills.push(`<strong style="color:var(--primary-color)">【${OFFICER_SKILLS[o.id].name}】</strong>`);
                             let ss = getSuperSkillDescription(o);
                             if (ss) skills.push(ss);
+                            const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', true) : '';
                             info += `<tr style="border-bottom: 1px dotted var(--border-color); ${injuryClass}">`;
-                            info += `<td style="padding: 6px 4px; font-weight:bold;">${injuryIcon}${o.name}</td>`;
+                            info += `<td style="padding: 5px 4px; font-weight:bold;"><div style="display:flex; align-items:center; gap:6px;">${ava}<span>${injuryIcon}${o.name}</span></div></td>`;
                             for (let i = 1; i <= 6; i++) {
                                 let val = getEffectiveStat(o, i);
                                 info += `<td style="text-align:center;">${val}</td>`;
@@ -399,10 +400,10 @@ function initGame() {
                     info += `</div>`;
 
                     if (landInfo.defenders.length > 0) {
-                        info += '<p style="font-weight: bold; margin-top: 10px; border-left: 4px solid var(--primary-color); padding-left: 8px;">【駐軍陣容】</p>';
+                        info += '<p style="font-weight: bold; margin-top: 10px; border-left: 4px solid var(--primary-color); padding-left: 8px;">【駐軍陣容】<small style="font-weight:normal; color:var(--ink-light);">（點擊頭像查看武將圖卡）</small></p>';
                         info += '<table style="width:100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 8px; border: 1px solid var(--border-color);">';
                         info += '<tr style="background:rgba(168,123,40,0.16); border-bottom: 2px solid var(--border-color); font-size: 0.78rem;">';
-                        info += '<th style="padding:5px; width:15%;">姓名</th><th>武</th><th>智</th><th>統</th><th>政</th><th>魅</th><th>運</th><th style="width:35%;">特技</th></tr>';
+                        info += '<th style="padding:5px; width:22%;">姓名</th><th>武</th><th>智</th><th>統</th><th>政</th><th>魅</th><th>運</th><th style="width:32%;">特技</th></tr>';
                         let totalStats = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
                         landInfo.defenders.forEach(id => {
                             const o = getOfficer(id);
@@ -416,7 +417,8 @@ function initGame() {
                                 info += `<tr style="border-bottom: 1px dotted var(--border-color); ${injuryClass}">`;
                                 let isHomeCity = (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] === landInfo.id);
                                 let nameDisplay = isHomeCity ? `<span style="color:#0e6b78; font-weight:bold;">🏠 ${o.name}</span>` : o.name;
-                                info += `<td style="padding: 6px 4px; font-weight:bold;">${injuryIcon}${nameDisplay}</td>`;
+                                const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', true) : '';
+                                info += `<td style="padding: 5px 4px; font-weight:bold;"><div style="display:flex; align-items:center; gap:6px;">${ava}<span>${injuryIcon}${nameDisplay}</span></div></td>`;
                                 for (let i = 1; i <= 6; i++) {
                                     let val = getEffectiveStat(o, i);
                                     totalStats[i] += val;
@@ -462,10 +464,11 @@ function initGame() {
         });
 
         // 等待玩家選擇人數與勢力...
-        // 初始化水墨地圖、象牙骰子與宣紙煙嵐畫布
+        // 初始化水墨地圖、象牙骰子、宣紙煙嵐畫布與國風音效引擎
         updateBoardUI();
         if (typeof renderInkDice === 'function') renderInkDice(1);
         if (typeof initInkAtmosphere === 'function') initInkAtmosphere();
+        if (window.SoundFX && typeof window.SoundFX.init === 'function') window.SoundFX.init();
 
         console.log("Game initialized successfully.");
     } catch (e) {
@@ -561,6 +564,7 @@ function startGame() {
         UI.currentTurnName.className = firstPlayer.nameClass;
     }
     if (typeof updateCenterStage === 'function') updateCenterStage();
+    if (window.SoundFX) window.SoundFX.playGameStart();
 
     log(`遊戲開始！玩家操作：${humanFactions.map(id => GAME_STATE.players[id].name).join('、')}。`);
 
@@ -659,6 +663,7 @@ function handleRollDice() {
     if (UI.btnUseItem) UI.btnUseItem.disabled = true;
     GAME_STATE.isWaitingForAction = true;
     UI.dice.classList.add('rolling');
+    if (window.SoundFX) window.SoundFX.playDiceRoll();
 
     // 模擬擲骰延遲
     setTimeout(() => {
@@ -676,6 +681,7 @@ function handleRollDice() {
             log(`${player.name} 擲出了 ${rollResult} 點。`);
         }
 
+        if (window.SoundFX) window.SoundFX.playDiceLand(rollResult);
         if (typeof renderInkDice === 'function') {
             renderInkDice(rollResult);
         } else {
@@ -889,6 +895,7 @@ function triggerLandEvent(player, landInfo) {
                 updateMoney(player.id, -buildCost);
                 landInfo.development = (landInfo.development || 0) + 1;
                 updateBoardUI(); // 更新地標顯示
+                if (window.SoundFX) window.SoundFX.playUpgradeCity();
                 log(`🏗️ 【城池建設】[電腦] ${player.name} 斥資 $${buildCost} 建設 ${landInfo.name}，建設等級提升至 Lv ${landInfo.development}！`);
             }
             endTurn();
@@ -918,6 +925,7 @@ function triggerLandEvent(player, landInfo) {
                             updateMoney(player.id, -currentBuildCost);
                             landInfo.development = (landInfo.development || 0) + 1;
                             updateBoardUI(); 
+                            if (window.SoundFX) window.SoundFX.playUpgradeCity();
                             log(`🏗️ 【城池建設】${player.name} 斥資 $${currentBuildCost} 建設 ${landInfo.name}，建設等級提升至 Lv ${landInfo.development}！`);
                             endTurn();
                         } else {
@@ -1045,10 +1053,14 @@ function triggerLandEvent(player, landInfo) {
                         </div>`;
                     }
 
-                    defInfoHtml += `<div style="margin-bottom: 5px;">
-                        <strong>${o.name}</strong>
-                        <span style="font-size:12px;">(武${formatStatDisplay(o.baseStats[1], o.stats[1], o.injuryRate)} 智${formatStatDisplay(o.baseStats[2], o.stats[2], o.injuryRate)} 統${formatStatDisplay(o.baseStats[3], o.stats[3], o.injuryRate)} 政${formatStatDisplay(o.baseStats[4], o.stats[4], o.injuryRate)} 魅${formatStatDisplay(o.baseStats[5], o.stats[5], o.injuryRate)} 運${formatStatDisplay(o.baseStats[6], o.stats[6], o.injuryRate)})</span>
-                        ${skillHtml}
+                    const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', true) : '';
+                    defInfoHtml += `<div style="margin-bottom: 6px; display:flex; align-items:center; gap:8px; text-align:left; background:rgba(226,213,190,0.42); padding:5px 8px; border-radius:5px;">
+                        ${ava}
+                        <div>
+                            <strong>${o.name}</strong>
+                            <span style="font-size:12px;">(武${formatStatDisplay(o.baseStats[1], o.stats[1], o.injuryRate)} 智${formatStatDisplay(o.baseStats[2], o.stats[2], o.injuryRate)} 統${formatStatDisplay(o.baseStats[3], o.stats[3], o.injuryRate)} 政${formatStatDisplay(o.baseStats[4], o.stats[4], o.injuryRate)} 魅${formatStatDisplay(o.baseStats[5], o.stats[5], o.injuryRate)} 運${formatStatDisplay(o.baseStats[6], o.stats[6], o.injuryRate)})</span>
+                            ${skillHtml}
+                        </div>
                     </div>`;
                 });
             } else {
@@ -1105,6 +1117,7 @@ function executeBuyLand(player, landInfo, selectedIds) {
         if (player.id === 4) ownerMarker.classList.add('owner-p4');
         if (player.id === 5) ownerMarker.classList.add('owner-p5');
         updateBoardUI();
+        if (window.SoundFX) window.SoundFX.playCaptureCity();
         if (typeof showCenterToast === 'function') {
             const c = (typeof FACTION_VISUALS !== 'undefined' && FACTION_VISUALS[player.id]) ? FACTION_VISUALS[player.id].color : '#2d6a4f';
             showCenterToast(`${player.name} 佔領 ${landInfo.name}！`, c);
@@ -1133,6 +1146,7 @@ function payToll(payer, receiver, toll) {
         // 直接扣掉全額，允許現金變成負數（負數 = 欠債）
         updateMoney(payer.id, -toll);
         updateMoney(receiver.id, toll);
+        if (window.SoundFX) window.SoundFX.playCoin(false);
 
         if (payer.money < 0) {
             // 現金不足，負數代表欠多少
@@ -1271,6 +1285,7 @@ function tryEmergencySell(player, targetAmount = 1) {
 function handleBankrupt(player) {
     log(`⚠️ ${player.name} 資金枯竭，宣告破產！`);
     player.isBankrupt = true;
+    if (window.SoundFX) window.SoundFX.playBankrupt();
 
     // 移除玩家卡片視覺
     const card = document.getElementById(`p${player.id}-card`);
@@ -1332,6 +1347,7 @@ function handleBankrupt(player) {
     if (GAME_STATE.activePlayers.length <= 1) {
         const winner = GAME_STATE.players[GAME_STATE.activePlayers[0]];
         GAME_STATE.gameOver = true;
+        if (window.SoundFX) window.SoundFX.playVictory();
         log(`🎉 遊戲結束！天下歸 ${winner.name} 所有！`);
         setTimeout(() => alert(`遊戲結束！${winner.name} 獲勝！`), 500);
     } else {
@@ -1360,6 +1376,7 @@ function handleBankrupt(player) {
  * 演奏同盟成立動畫 (2 秒)
  */
 function playAllianceAnimation(allianceIds, richestId) {
+    if (window.SoundFX) window.SoundFX.playAlliance();
     const names = allianceIds.map(id => GAME_STATE.players[id].name).join(' & ');
     const richestName = GAME_STATE.players[richestId].name;
     const overlay = document.createElement('div');
@@ -1639,6 +1656,7 @@ function enableRollButton(enable) {
 
 // 播放「絕境逆轉」特效動畫 (Phase 37)
 function playReversalAnimation(label = '神機妙算') {
+    if (window.SoundFX) window.SoundFX.playReversal();
     const overlay = document.createElement('div');
     overlay.className = 'reversal-overlay';
 
@@ -1659,6 +1677,7 @@ function playReversalAnimation(label = '神機妙算') {
 
 // 播放「武將覺醒」特效動畫 (Phase 39)
 function playAwakeningAnimation(officerName, attrName) {
+    if (window.SoundFX) window.SoundFX.playAwakening(false);
     const overlay = document.createElement('div');
     overlay.className = 'awakening-overlay';
 
@@ -1684,6 +1703,7 @@ function playAwakeningAnimation(officerName, attrName) {
 
 // Phase 71: 播放「武將能力破極」特效動畫 (能力 101+)
 function playBreakthroughAnimation(officerName, attrName) {
+    if (window.SoundFX) window.SoundFX.playAwakening(true);
     const overlay = document.createElement('div');
     overlay.className = 'awakening-overlay';
     // 改為紅色/金色放射狀漸層，營造更強烈的衝擊感
@@ -1715,6 +1735,7 @@ function playBreakthroughAnimation(officerName, attrName) {
 
 // 播放武將陣亡動畫
 function playDeathAnimation(officerName) {
+    if (window.SoundFX) window.SoundFX.playDeath();
     const overlay = document.createElement('div');
     overlay.className = 'awakening-overlay';
     // 灰黑深淵黯淡風格
@@ -1746,6 +1767,7 @@ function playDeathAnimation(officerName) {
 
 // Phase 67: AI 招募動畫
 function playRecruitAnimation(officerName, playerName) {
+    if (window.SoundFX) window.SoundFX.playRecruit();
     const overlay = document.createElement('div');
     overlay.style.cssText = `
         position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
@@ -1961,9 +1983,10 @@ function renderSiegeOfficerList() {
             nameHtml = `<span style="color:#0e6b78; font-weight:900;">🏠 ${o.name} (+5%)</span>`;
         }
 
+        const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', true) : '';
         tr.innerHTML = `
             <td><input type="checkbox" ${isSelected ? 'checked' : ''} style="pointer-events: none; transform: scale(1.3);"></td>
-            <td style="font-weight:bold; font-size:1.1em;">${nameHtml}</td>
+            <td style="font-weight:bold; font-size:1.02em; text-align:left;"><div style="display:flex; align-items:center; gap:7px;">${ava}<span>${nameHtml}</span></div></td>
             <td>${formatStatDisplay(o.baseStats[1], o.stats[1], o.injuryRate)}</td>
             <td>${formatStatDisplay(o.baseStats[2], o.stats[2], o.injuryRate)}</td>
             <td>${formatStatDisplay(o.baseStats[3], o.stats[3], o.injuryRate)}</td>
@@ -2229,8 +2252,9 @@ function showPlayerOfficers(playerId) {
                 for(let i=1;i<=6;i++) total += getEffectiveStat(o, i);
                 const statusSuffix = o.isDead ? ' <span style="color:#871c16; font-weight:bold;">(陣亡)</span>' : (o.injuryRate > 0 ? ` <span style="color:#b52a23;">(傷-${o.injuryRate}%)</span>` : '');
                 
-                html += `<tr style="border-bottom: 1px dotted var(--border-color);">
-                            <td style="padding: 6px; color: var(--ink-dark); font-weight: bold;">${o.name}${statusSuffix}</td>
+                const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', true) : '';
+                html += `<tr style="border-bottom: 1px dotted var(--border-color); cursor:pointer;" onclick="if(typeof openOfficerCardModal==='function') openOfficerCardModal(${o.id});">
+                            <td style="padding: 6px; color: var(--ink-dark); font-weight: bold; text-align:left;"><div style="display:flex; align-items:center; gap:7px;">${ava}<span>${o.name}${statusSuffix}</span></div></td>
                             <td style="padding: 6px;">${item.loc}</td>
                             <td style="padding: 6px; color: var(--ink-mid); font-weight:600;">${total}</td>
                             <td style="padding: 6px; color: var(--primary-color); font-size: 0.85em; font-weight:600;">${skillText}</td>
@@ -2293,13 +2317,15 @@ function getSuperSkillDescription(o) {
     // 運氣 (6)
     let luc = getEffectiveStat(o, 6);
     if (luc >= 101 && o.injuryRate === 0) superSkills.push(`<span style="color:#d32f2f">【天降甘霖】</span>戰後全隊傷勢歸零，總計消退100點累積受傷`);
-    else if (luc >= 95) superSkills.push(`<span style="color:#f1c40f">【吉星高照】</span>戰後隨機治癒一人，消退50點累積受傷`);
+    else if (luc >= 95) superSkills.push(`<span style="color:#9a6c08; font-weight:bold;">【吉星高照】</span>戰後隨機治癒一人，消退50點累積受傷`);
 
     return superSkills.join('<br>');
 }
 
 function openEncyclopedia() {
     renderEncyclopedia();
+    if (typeof setupEncyclopediaGalleryControls === 'function') setupEncyclopediaGalleryControls();
+    if (typeof renderOfficerCardGallery === 'function') renderOfficerCardGallery(OFFICERS_DATA);
     UI.encyclopediaModal.classList.remove('hidden');
 }
 
@@ -2401,9 +2427,13 @@ function renderEncyclopedia() {
                          : cumInj > 0 ? `<span style="color:${cumInj >= 400 ? '#e53935' : cumInj >= 300 ? '#e67e22' : '#888'}">${cumInj}</span>` 
                          : `<span style="color:#4caf50">0</span>`;
 
+        const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', false) : '';
+        tr.style.cursor = 'pointer';
+        tr.title = `點擊查看 ${o.name} 個人武將圖卡`;
+        tr.onclick = () => { if (typeof openOfficerCardModal === 'function') openOfficerCardModal(o.id); };
         tr.innerHTML = `
             <td>${o.id}</td>
-            <td style="font-weight:bold;">${o.name}</td>
+            <td style="font-weight:bold; text-align:left;"><div style="display:flex; align-items:center; gap:7px;">${ava}<span>${o.name}</span></div></td>
             <td style="color: ${o.dynFactionColor}; font-weight:bold;">${o.dynFaction}</td>
             <td>${formatStatDisplay(o.baseStats[1], o.stats[1], o.injuryRate)}</td>
             <td>${formatStatDisplay(o.baseStats[2], o.stats[2], o.injuryRate)}</td>

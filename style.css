@@ -428,12 +428,25 @@ body {
 
 .header-actions {
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 7px;
 }
 
 .header-btn {
-    padding: 6px 12px !important;
-    font-size: 0.85rem !important;
+    padding: 5px 10px !important;
+    font-size: 0.82rem !important;
+}
+
+.audio-btn.audio-on {
+    border-color: var(--faction-1);
+    color: var(--faction-1);
+    background: rgba(45, 106, 79, 0.08);
+}
+
+.audio-btn.audio-off {
+    opacity: 0.65;
+    color: var(--ink-light);
+    border-style: dashed;
 }
 
 /* ============================================================
@@ -2133,5 +2146,524 @@ body {
 
     #save-slots-grid {
         grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* ============================================================
+   全 105 名武將個人水墨頭像、圖卡畫廊與個人收藏圖卡
+   ============================================================ */
+.officer-avatar-frame {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid var(--ink-dark);
+    background: var(--paper-bg);
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(31, 22, 12, 0.2);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+    position: relative;
+}
+
+.officer-avatar-frame.clickable-avatar {
+    cursor: pointer;
+}
+
+.officer-avatar-frame.clickable-avatar:hover {
+    transform: scale(1.12);
+    box-shadow: 0 4px 12px rgba(181, 42, 35, 0.32);
+    z-index: 3;
+}
+
+.officer-avatar-sm { width: 32px; height: 32px; }
+.officer-avatar-md { width: 52px; height: 52px; border-width: 2.5px; }
+.officer-avatar-lg { width: 132px; height: 132px; border-width: 3.5px; box-shadow: 0 6px 18px rgba(31, 22, 12, 0.28); }
+
+.officer-avatar-frame.is-wounded {
+    box-shadow: 0 0 0 2px rgba(181, 42, 35, 0.65);
+}
+
+.officer-avatar-frame.is-dead {
+    filter: grayscale(100%) contrast(0.9);
+    opacity: 0.65;
+}
+
+.officer-portrait-img,
+.officer-portrait-svg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* 圖鑑切換列與勢力篩選 */
+.encyc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.encyc-view-tabs {
+    display: flex;
+    gap: 6px;
+}
+
+.encyc-tab-btn {
+    padding: 5px 12px !important;
+    font-size: 0.84rem !important;
+}
+
+.encyc-tab-btn.active-tab {
+    background: var(--ink-dark) !important;
+    color: var(--paper-surface) !important;
+    border-color: var(--ink-dark) !important;
+}
+
+.gallery-faction-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.gallery-faction-btn {
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-family: var(--font-serif);
+    font-weight: 700;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: var(--paper-card);
+    color: var(--ink-mid);
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.gallery-faction-btn:hover,
+.gallery-faction-btn.active-filter {
+    background: var(--seal-red);
+    color: #fff;
+    border-color: var(--seal-red);
+}
+
+.encyclopedia-gallery-wrap {
+    overflow-y: auto;
+    flex-grow: 1;
+    margin: 6px 0 10px;
+    padding: 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    background: rgba(226, 213, 190, 0.45);
+}
+
+.encyclopedia-gallery-wrap.hidden,
+.encyclopedia-table-container.hidden {
+    display: none;
+}
+
+.encyclopedia-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    gap: 10px;
+}
+
+/* 迷你武將圖卡（畫廊格） */
+.mini-officer-card {
+    background: linear-gradient(180deg, #faf4e7 0%, #ede2cd 100%);
+    border: 1.5px solid var(--border-strong);
+    border-top: 4px solid var(--card-accent, var(--ink-dark));
+    border-radius: 6px;
+    padding: 8px 6px 9px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    position: relative;
+}
+
+.mini-officer-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 18px rgba(31, 22, 12, 0.22);
+    border-color: var(--seal-red);
+}
+
+.mini-officer-card.rarity-legend {
+    background: linear-gradient(180deg, #fcf5e1 0%, #efdcb2 100%);
+    box-shadow: inset 0 0 0 1px rgba(196, 145, 45, 0.45);
+}
+
+.mini-officer-card.is-dead {
+    opacity: 0.6;
+    filter: grayscale(85%);
+}
+
+.moc-top {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.7rem;
+}
+
+.moc-seal {
+    width: 19px;
+    height: 19px;
+    border-radius: 3px;
+    color: #fff;
+    font-family: var(--font-calligraphy);
+    font-size: 0.72rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.moc-total {
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--ink-mid);
+    background: rgba(31, 26, 21, 0.08);
+    padding: 1px 5px;
+    border-radius: 8px;
+}
+
+.moc-avatar-wrap {
+    margin: 2px 0;
+}
+
+.moc-name {
+    font-family: var(--font-calligraphy);
+    font-size: 1.15rem;
+    color: var(--ink-dark);
+    letter-spacing: 0.06em;
+    line-height: 1.1;
+}
+
+.moc-mini-stats {
+    font-size: 0.68rem;
+    color: var(--ink-mid);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.moc-skill {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--seal-red);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+/* 個人武將收藏大圖卡 Modal */
+.officer-card-modal-wrap {
+    width: 100%;
+    max-width: 610px;
+    max-height: 92vh;
+    overflow-y: auto;
+}
+
+.officer-collector-card {
+    background: linear-gradient(160deg, #faf4e7 0%, #efe4ce 100%);
+    border: 2.5px solid var(--wood-dark);
+    border-radius: 8px;
+    padding: 18px 20px;
+    box-shadow:
+        0 22px 54px rgba(15, 10, 5, 0.55),
+        inset 0 0 0 4px #faf4e7,
+        inset 0 0 0 6px var(--card-accent, var(--gold));
+    color: var(--ink-dark);
+    text-align: left;
+}
+
+.oc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 2px double rgba(45, 36, 26, 0.35);
+    margin-bottom: 14px;
+}
+
+.oc-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.oc-seal {
+    width: 38px;
+    height: 38px;
+    border-radius: 4px;
+    color: #fff;
+    font-family: var(--font-calligraphy);
+    font-size: 1.45rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+}
+
+.oc-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.oc-name {
+    font-family: var(--font-calligraphy);
+    font-size: 2rem;
+    font-weight: 400;
+    color: var(--ink-dark);
+    letter-spacing: 0.1em;
+    line-height: 1;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+}
+
+.oc-rarity-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--card-accent, var(--gold));
+    color: #fff;
+    letter-spacing: 0.06em;
+}
+
+.oc-title {
+    font-size: 0.84rem;
+    color: var(--ink-mid);
+    margin-top: 2px;
+    letter-spacing: 0.08em;
+}
+
+.oc-id-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.8rem;
+    color: var(--ink-light);
+    font-weight: 700;
+}
+
+.oc-main-grid {
+    display: grid;
+    grid-template-columns: 215px 1fr;
+    gap: 16px;
+    align-items: start;
+}
+
+.oc-left-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.oc-portrait-stage {
+    position: relative;
+    padding: 8px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--card-soft, rgba(168,123,40,0.16)) 0%, transparent 72%);
+}
+
+.oc-dead-stamp {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-calligraphy);
+    font-size: 2.2rem;
+    color: #871c16;
+    text-shadow: 0 0 8px #faf4e7;
+    transform: rotate(-14deg);
+    pointer-events: none;
+}
+
+.oc-meta-pills {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.oc-meta-pill {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink-mid);
+    background: rgba(226, 213, 190, 0.6);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 4px 8px;
+    text-align: center;
+}
+
+.oc-home-pill {
+    color: #0e6b78;
+    background: rgba(14, 107, 120, 0.09);
+    border-color: rgba(14, 107, 120, 0.35);
+}
+
+.oc-health-row {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    color: var(--ink-mid);
+    font-weight: 600;
+}
+
+.oc-health-bar {
+    width: 100%;
+    height: 7px;
+    border-radius: 4px;
+    background: rgba(31, 26, 21, 0.14);
+    overflow: hidden;
+}
+
+.oc-health-bar > div {
+    height: 100%;
+    border-radius: 4px;
+}
+
+.oc-record-row {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: var(--ink-mid);
+    padding-top: 4px;
+    border-top: 1px dashed var(--border-color);
+}
+
+.oc-right-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.officer-radar-svg {
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+    display: block;
+}
+
+.oc-stat-bars {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.oc-stat-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+}
+
+.oc-stat-name {
+    width: 30px;
+    font-weight: 700;
+    color: var(--ink-mid);
+}
+
+.oc-stat-track {
+    flex: 1;
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(31, 26, 21, 0.12);
+    overflow: hidden;
+}
+
+.oc-stat-fill {
+    height: 100%;
+    border-radius: 4px;
+}
+
+.oc-stat-val {
+    width: 44px;
+    text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    color: var(--ink-dark);
+}
+
+.oc-skills-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: rgba(226, 213, 190, 0.5);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.oc-skill-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.oc-skill-tag {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: var(--seal-red);
+    color: #fff;
+}
+
+.oc-super-tag {
+    background: var(--gold);
+}
+
+.oc-skill-empty {
+    color: var(--ink-light);
+    font-style: italic;
+    font-size: 0.8rem;
+}
+
+.oc-footer-nav {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.oc-nav-btn,
+.oc-close-btn {
+    padding: 6px 12px !important;
+    font-size: 0.84rem !important;
+}
+
+.oc-page-count {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--ink-mid);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (max-width: 600px) {
+    .oc-main-grid {
+        grid-template-columns: 1fr;
+    }
+    .encyclopedia-gallery-grid {
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     }
 }

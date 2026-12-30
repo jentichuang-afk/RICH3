@@ -121,6 +121,8 @@
                 </div>
             </div>
             <div class="header-actions">
+                <button id="btn-toggle-sfx" class="btn secondary-btn header-btn audio-btn" title="切換遊戲音效">🔊 音效開</button>
+                <button id="btn-toggle-bgm" class="btn secondary-btn header-btn audio-btn audio-on" title="切換古箏背景音樂">🎵 雅樂開</button>
                 <button id="btn-show-encyclopedia" class="btn secondary-btn header-btn">📜 武將圖鑑</button>
                 <button id="btn-restart-game" class="btn secondary-btn header-btn">🔄 重開一局</button>
             </div>
@@ -493,11 +495,30 @@
             </div>
         </div>
 
-        <!-- 武將圖鑑視窗 -->
+        <!-- 武將圖鑑視窗 (支援圖卡畫廊與名錄列表切換) -->
         <div id="encyclopedia-modal" class="modal hidden">
             <div class="modal-content encyclopedia-modal-content">
-                <h3 id="encyclopedia-title">三國與戰國武將名錄 (共 105 名)</h3>
-                <div class="encyclopedia-table-container">
+                <h3 id="encyclopedia-title">三國與戰國武將圖卡名錄 (共 105 名)</h3>
+                <div class="encyc-toolbar">
+                    <div class="encyc-view-tabs">
+                        <button type="button" id="btn-encyc-view-gallery" class="btn secondary-btn encyc-tab-btn active-tab">🎴 圖卡畫廊</button>
+                        <button type="button" id="btn-encyc-view-table" class="btn secondary-btn encyc-tab-btn">📋 數值名錄</button>
+                    </div>
+                    <div class="gallery-faction-filters">
+                        <button type="button" class="gallery-faction-btn active-filter" data-faction="0">全部 (105)</button>
+                        <button type="button" class="gallery-faction-btn" data-faction="1">蜀國</button>
+                        <button type="button" class="gallery-faction-btn" data-faction="2">魏國</button>
+                        <button type="button" class="gallery-faction-btn" data-faction="3">吳國</button>
+                        <button type="button" class="gallery-faction-btn" data-faction="4">群雄</button>
+                        <button type="button" class="gallery-faction-btn" data-faction="5">戰國</button>
+                    </div>
+                </div>
+
+                <div id="encyclopedia-gallery-wrap" class="encyclopedia-gallery-wrap">
+                    <div id="encyclopedia-gallery-grid" class="encyclopedia-gallery-grid"></div>
+                </div>
+
+                <div id="encyclopedia-table-wrap" class="encyclopedia-table-container hidden">
                     <table id="encyclopedia-table" class="encyclopedia-table">
                         <thead>
                             <tr>
@@ -524,6 +545,11 @@
                     <button id="btn-encyclopedia-close" class="btn primary-btn">關閉圖鑑</button>
                 </div>
             </div>
+        </div>
+
+        <!-- 個人武將收藏圖卡 Modal -->
+        <div id="officer-card-modal" class="modal hidden" style="z-index: 350;" onclick="if(event.target===this && typeof closeOfficerCardModal==='function') closeOfficerCardModal();">
+            <div id="officer-card-body" class="officer-card-modal-wrap"></div>
         </div>
 
         <!-- 招賢館 Modal -->
@@ -615,7 +641,9 @@
     <script src="items.js"></script>
     <script src="officers.js"></script>
     <script src="utils.js"></script>
+    <script src="audio.js"></script>
     <script src="visuals.js"></script>
+    <script src="officer_cards.js"></script>
     <script src="combat_engine.js"></script>
     <script src="item_system.js"></script>
     <script src="ai_model.js"></script>

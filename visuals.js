@@ -369,6 +369,9 @@ function animatePieceHop(player, oldPos, steps, onComplete) {
     const nextHop = () => {
         stepIdx++;
         player.position = (oldPos + stepIdx) % 20;
+        if (window.SoundFX && typeof window.SoundFX.playPieceHop === 'function') {
+            window.SoundFX.playPieceHop(stepIdx - 1);
+        }
         if (piece) {
             piece.classList.remove('hopping');
             void piece.offsetWidth;

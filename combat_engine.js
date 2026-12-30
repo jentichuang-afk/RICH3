@@ -323,6 +323,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
 
     if (charmId && Math.random() < charmChance) {
         GAME_STATE.isWaitingForAction = true;
+        if (window.SoundFX) window.SoundFX.playCharmRetreat();
         const charmer = getOfficer(charmId);
         const isFemale = (typeof FEMALE_OFFICER_IDS !== "undefined" && FEMALE_OFFICER_IDS.includes(charmer.id));
         let displayName;
@@ -379,6 +380,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
 
     attacker.officers = attacker.officers.filter(id => id != null && !attackingIds.includes(id));
     updateOfficerCountUI(attacker.id);
+    if (window.SoundFX) window.SoundFX.playSiegeStart();
 
     // 先計算雙方含特技、臨陣磨槍與城池地利加成後的六維能力，確保與勝率預估完全一致
     const atkTempStats = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
@@ -395,6 +397,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
 
         if (shieldIndex !== -1) {
             log(`🛡️ 【無懈可擊】！${defenderPlayer.name} 識破了敵方的臨陣磨槍，加成無效！`);
+            if (window.SoundFX) window.SoundFX.playShieldBlock();
             consumeItem(defenderPlayer, shieldIndex);
         } else {
             log(`🔥 【臨陣磨槍】發動！攻城方全能力提升 10%！`);
@@ -820,6 +823,13 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
             }
         });
     };
+
+    if (window.SoundFX) {
+        if (!reversalProc) {
+            if (isAttackerWin) window.SoundFX.playSiegeWin();
+            else window.SoundFX.playSiegeLose();
+        }
+    }
 
     showModal(
         `攻城戰報 - 比拚【${statName}】`,

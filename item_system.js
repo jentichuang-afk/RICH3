@@ -56,6 +56,7 @@ function useItem(player, itemInfo, aiTarget = null) {
     const commitItemUse = () => {
         player.itemCooldowns[item.id] = (player.ownTurnCount || 0) + 5;
         log(`✨ ${player.name} 施展了計謀：【${item.name}】！`);
+        if (window.SoundFX) window.SoundFX.playItemUse(item.id);
         if (isBot) playItemAnimation(item.name, player.name);
 
         const actualIdx = (player.items[itemInfo.index] && player.items[itemInfo.index].id === item.id)
@@ -120,6 +121,7 @@ function useItem(player, itemInfo, aiTarget = null) {
                 const shieldIndex = targetPlayer.items.findIndex(it => it.id === 6);
                 if (shieldIndex !== -1) {
                     log(`🛡️ 【無懈可擊】！${targetPlayer.name} 識破了計謀，道具抵消！`);
+                    if (window.SoundFX) window.SoundFX.playShieldBlock();
                     consumeItem(targetPlayer, shieldIndex);
                     GAME_STATE.isWaitingForAction = false;
                     return;
@@ -197,6 +199,7 @@ function useItem(player, itemInfo, aiTarget = null) {
                 const shieldIndex = targetPlayer.items.findIndex(it => it.id === 6);
                 if (shieldIndex !== -1) {
                     log(`🛡️ 【無懈可擊】！${targetPlayer.name} 識破了計謀，道具抵消！`);
+                    if (window.SoundFX) window.SoundFX.playShieldBlock();
                     consumeItem(targetPlayer, shieldIndex);
                     GAME_STATE.isWaitingForAction = false;
                     return;
@@ -526,7 +529,8 @@ function openTargetSelect(type, callback, extra) {
         targets.forEach(o => {
             const div = document.createElement('div');
             div.className = 'officer-item';
-            div.innerHTML = `<strong>${o.name}</strong> ` + (type === 'dead_officer' ? `(陣亡)` : `(傷勢: ${o.injuryRate}%)`);
+            const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', true) : '';
+            div.innerHTML = `<div style="display:flex; align-items:center; gap:8px;">${ava}<div><strong>${o.name}</strong> ` + (type === 'dead_officer' ? `(陣亡)` : `(傷勢: ${o.injuryRate}%)`) + `</div></div>`;
             div.onclick = () => {
                 document.querySelectorAll('#target-select-list .officer-item').forEach(el => el.classList.remove('selected'));
                 div.classList.add('selected');
@@ -664,15 +668,21 @@ function showChanganModal(player, offeredIds) {
         const div = document.createElement('div');
         div.className = 'officer-item';
         div.style.textAlign = 'left';
+        const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'md', true) : '';
         div.innerHTML = `
-            <strong>${o.name}</strong>
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
+                ${ava}
+                <div style="flex:1; min-width:0;">
+                    <strong style="font-size:1.02rem;">${o.name}</strong>
+                    <div class="officer-cost" style="margin-top:2px;">招募金：$${cost}</div>
+                </div>
+            </div>
             <div class="officer-stats">
                 <span>武:${formatStatDisplay(o.baseStats[1], o.stats[1], o.injuryRate)}</span><span>智:${formatStatDisplay(o.baseStats[2], o.stats[2], o.injuryRate)}</span>
                 <span>統:${formatStatDisplay(o.baseStats[3], o.stats[3], o.injuryRate)}</span><span>政:${formatStatDisplay(o.baseStats[4], o.stats[4], o.injuryRate)}</span>
                 <span>魅:${formatStatDisplay(o.baseStats[5], o.stats[5], o.injuryRate)}</span><span>運:${formatStatDisplay(o.baseStats[6], o.stats[6], o.injuryRate)}</span>
             </div>
             ${skillHtml}
-            <div class="officer-cost">招募金：$${cost}</div>
         `;
         div.onclick = () => toggleChanganOfficerSelection(div, o.id, player);
         UI.changanOfficerList.appendChild(div);
@@ -688,6 +698,7 @@ function showChanganModal(player, offeredIds) {
                 GAME_STATE.changanOfficers = GAME_STATE.changanOfficers.filter(cid => cid !== id);
             });
             updateOfficerCountUI(player.id);
+            if (window.SoundFX) window.SoundFX.playRecruit();
             log(`🎉 招賢納士！${player.name} 花費了 $${totalCost} 重金，在長安招募到 ${changanSelectedOfficers.length} 名猛將！`);
         }
         UI.changanModal.classList.add('hidden');
@@ -854,6 +865,7 @@ function showChanganShopModal(player) {
         if (player.money >= shopSelectedItem.price) {
             updateMoney(player.id, -shopSelectedItem.price);
             player.items.push({ ...shopSelectedItem });
+            if (window.SoundFX) window.SoundFX.playCoin(false);
             log(`🎁 奇珍異寶！${player.name} 買下了道具【${shopSelectedItem.name}】！`);
             // 重整商店畫面，不關閉視窗，讓玩家可以繼續購買
             showChanganShopModal(player);

@@ -292,6 +292,9 @@ function processCityTaxesAndInflation(player) {
 
     if (totalTaxIncome > 0) {
         updateMoney(player.id, totalTaxIncome);
+        if (window.SoundFX && typeof window.SoundFX.playCoin === 'function') {
+            window.SoundFX.playCoin(true);
+        }
         let eliteStr = eliteTaxCities > 0 ? ` (含 ${eliteTaxCities} 座「富國強兵/經世濟民」加成)` : "";
         log(`💰 【城市稅收】${player.name} 從名下 ${taxedCities} 座城市獲稅 $${totalTaxIncome}！${eliteStr}`);
     }
