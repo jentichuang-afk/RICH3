@@ -355,17 +355,17 @@ function initGame() {
 
                 let info = `<div style="border-bottom: 2px solid #8e735b; padding-bottom: 10px; margin-bottom: 10px;">`;
                 if (landInfo.type === 'START' || landInfo.type === 'ITEM_SHOP') {
-                    info += `<p style="font-size: 1.1rem; color: #f1c40f;">此地乃中立設施。</p>`;
+                    info += `<p style="font-size: 1.05rem; color: #8c5a10; font-weight: bold;">此地乃中立設施。</p>`;
                     info += `</div>`;
                     
                     let wildOfficers = GAME_STATE.changanOfficers.map(id => getOfficer(id)).filter(o => o != null);
                     if (wildOfficers.length > 0) {
-                        info += '<p style="font-weight: bold; margin-top: 10px; border-left: 4px solid #f1c40f; padding-left: 8px;">【在野武將】</p>';
+                        info += '<p style="font-weight: bold; margin-top: 10px; border-left: 4px solid #a87b28; padding-left: 8px; color:#1f1a15;">【在野武將】</p>';
                         info += '<table style="width:100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 8px; border: 1px solid var(--border-color);">';
-                        info += '<tr style="background:rgba(255,255,255,0.1); border-bottom: 2px solid var(--border-color); font-size: 0.75rem;">';
-                        info += '<th style="padding:4px; width:15%;">姓名</th><th>武</th><th>智</th><th>統</th><th>政</th><th>魅</th><th>運</th><th style="width:35%;">特技</th></tr>';
+                        info += '<tr style="background:rgba(168,123,40,0.16); border-bottom: 2px solid var(--border-color); font-size: 0.78rem;">';
+                        info += '<th style="padding:5px; width:15%;">姓名</th><th>武</th><th>智</th><th>統</th><th>政</th><th>魅</th><th>運</th><th style="width:35%;">特技</th></tr>';
                         wildOfficers.forEach(o => {
-                            let injuryClass = o.injuryRate > 0 ? 'background-color: rgba(231,76,60,0.1); color: #e74c3c;' : '';
+                            let injuryClass = o.injuryRate > 0 ? 'background-color: rgba(181,42,35,0.1); color: #9e2a23;' : '';
                             let injuryIcon = o.injuryRate > 0 ? '🤕' : '';
                             let skills = [];
                             if (OFFICER_SKILLS[o.id]) skills.push(`<strong style="color:var(--primary-color)">【${OFFICER_SKILLS[o.id].name}】</strong>`);
@@ -382,14 +382,14 @@ function initGame() {
                         });
                         info += '</table>';
                     } else {
-                        info += '<p style="color: #999; font-style: italic;">(目前沒有武將在野)</p>';
+                        info += '<p style="color: #786c5d; font-style: italic;">(目前沒有武將在野)</p>';
                     }
                 } else if (landInfo.owner) {
                     const owner = GAME_STATE.players[landInfo.owner];
                     const cityValue = Math.floor(landInfo.price * (1 + (landInfo.development || 0) * 0.1));
                     const tax = getCityTaxIncome(landInfo);
                     info += `<p><strong>擁有者：</strong>${owner.name}</p>`;
-                    info += `<p><strong>城池價值：</strong><span style="color:#d35400; font-weight:bold;">$${cityValue}</span> (Lv.${landInfo.development || 0})</p>`;
+                    info += `<p><strong>城池價值：</strong><span style="color:#9e480e; font-weight:bold;">$${cityValue}</span> (Lv.${landInfo.development || 0})</p>`;
                     info += `<p><strong>過路費：</strong>$${getCityToll(landInfo)}</p>`;
                     info += `<p><strong>每回合稅收：</strong>$${tax}</p>`;
                     const geoBonus = getDevelopmentGeoBonus(landInfo.development || 0);
@@ -401,13 +401,13 @@ function initGame() {
                     if (landInfo.defenders.length > 0) {
                         info += '<p style="font-weight: bold; margin-top: 10px; border-left: 4px solid var(--primary-color); padding-left: 8px;">【駐軍陣容】</p>';
                         info += '<table style="width:100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 8px; border: 1px solid var(--border-color);">';
-                        info += '<tr style="background:rgba(255,255,255,0.1); border-bottom: 2px solid var(--border-color); font-size: 0.75rem;">';
-                        info += '<th style="padding:4px; width:15%;">姓名</th><th>武</th><th>智</th><th>統</th><th>政</th><th>魅</th><th>運</th><th style="width:35%;">特技</th></tr>';
+                        info += '<tr style="background:rgba(168,123,40,0.16); border-bottom: 2px solid var(--border-color); font-size: 0.78rem;">';
+                        info += '<th style="padding:5px; width:15%;">姓名</th><th>武</th><th>智</th><th>統</th><th>政</th><th>魅</th><th>運</th><th style="width:35%;">特技</th></tr>';
                         let totalStats = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
                         landInfo.defenders.forEach(id => {
                             const o = getOfficer(id);
                             if (o) {
-                                let injuryClass = o.injuryRate > 0 ? 'background-color: rgba(231,76,60,0.1); color: #e74c3c;' : '';
+                                let injuryClass = o.injuryRate > 0 ? 'background-color: rgba(181,42,35,0.1); color: #9e2a23;' : '';
                                 let injuryIcon = o.injuryRate > 0 ? '🤕' : '';
                                 let skills = [];
                                 if (OFFICER_SKILLS[id]) skills.push(`<strong style="color:var(--primary-color)">【${OFFICER_SKILLS[id].name}】</strong>`);
@@ -415,7 +415,7 @@ function initGame() {
                                 if (ss) skills.push(ss);
                                 info += `<tr style="border-bottom: 1px dotted var(--border-color); ${injuryClass}">`;
                                 let isHomeCity = (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] === landInfo.id);
-                                let nameDisplay = isHomeCity ? `<span style="color:#00bcd4; font-weight:bold; text-shadow: 0 0 3px rgba(0,188,212,0.6);">🏠 ${o.name}</span>` : o.name;
+                                let nameDisplay = isHomeCity ? `<span style="color:#0e6b78; font-weight:bold;">🏠 ${o.name}</span>` : o.name;
                                 info += `<td style="padding: 6px 4px; font-weight:bold;">${injuryIcon}${nameDisplay}</td>`;
                                 for (let i = 1; i <= 6; i++) {
                                     let val = getEffectiveStat(o, i);
@@ -426,7 +426,7 @@ function initGame() {
                                 info += `</tr>`;
                             }
                         });
-                        info += '<tr style="background: rgba(0,0,0,0.2); font-weight: bold; border-top: 2px solid var(--gold);">';
+                        info += '<tr style="background: rgba(168,123,40,0.14); font-weight: bold; border-top: 2px solid var(--gold);">';
                         info += '<td style="padding: 6px 4px; text-align: right;">團隊總合</td>';
                         for (let i = 1; i <= 6; i++) {
                             info += `<td style="text-align:center; color: var(--primary-color);">${totalStats[i]}</td>`;
@@ -434,11 +434,11 @@ function initGame() {
                         info += '<td></td></tr>';
                         info += '</table>';
                     } else {
-                        info += '<p style="color: #999; font-style: italic;">(目前空無一人駐守)</p>';
+                        info += '<p style="color: #786c5d; font-style: italic;">(目前空無一人駐守)</p>';
                     }
                 } else {
-                    info += `<p style="font-size: 1.1rem; color: #7f8c8d;">此城池尚未被佔領。</p>`;
-                    info += `<p style="margin-top:10px;"><strong>佔領價格：</strong>$${landInfo.price}</p>`;
+                    info += `<p style="font-size: 1.05rem; color: #5c5144;">此城池尚未被佔領。</p>`;
+                    info += `<p style="margin-top:8px;"><strong>佔領價格：</strong>$${landInfo.price}</p>`;
                     info += `</div>`;
                 }
 
@@ -449,9 +449,9 @@ function initGame() {
                         .filter(o => o != null)
                         .map(o => o.name);
                     if (homeOfficers.length > 0) {
-                        info += `<div style="margin-top: 15px; padding: 10px; background: rgba(0, 188, 212, 0.1); border-left: 4px solid #00bcd4; border-radius: 4px;">`;
-                        info += `<p style="color: #00bcd4; font-weight: bold; margin-bottom: 5px; font-size: 0.9rem;">🏠 專屬故地加成英雄 (戰鬥全能力 +5%)</p>`;
-                        info += `<p style="font-size: 0.85rem; color: #ddd; line-height: 1.4;">${homeOfficers.join('、')}</p>`;
+                        info += `<div style="margin-top: 14px; padding: 10px; background: rgba(14, 107, 120, 0.08); border-left: 4px solid #0e6b78; border-radius: 4px;">`;
+                        info += `<p style="color: #0e6b78; font-weight: bold; margin-bottom: 4px; font-size: 0.9rem;">🏠 專屬故地加成英雄 (戰鬥全能力 +5%)</p>`;
+                        info += `<p style="font-size: 0.86rem; color: #2f2820; line-height: 1.45; margin-bottom: 0;">${homeOfficers.join('、')}</p>`;
                         info += `</div>`;
                     }
                 }
@@ -462,8 +462,10 @@ function initGame() {
         });
 
         // 等待玩家選擇人數與勢力...
-        // 初始化地圖顯示
+        // 初始化水墨地圖、象牙骰子與宣紙煙嵐畫布
         updateBoardUI();
+        if (typeof renderInkDice === 'function') renderInkDice(1);
+        if (typeof initInkAtmosphere === 'function') initInkAtmosphere();
 
         console.log("Game initialized successfully.");
     } catch (e) {
@@ -546,12 +548,19 @@ function startGame() {
     GAME_STATE.activePlayers = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
     GAME_STATE.currentPlayer = GAME_STATE.activePlayers[0];
 
-    // 更新 UI 指示燈
+    // 更新 UI 指示燈與中央水墨主畫資訊
     UI.p1Card.classList.toggle('active', GAME_STATE.currentPlayer === 1);
     UI.p2Card.classList.toggle('active', GAME_STATE.currentPlayer === 2);
     UI.p3Card.classList.toggle('active', GAME_STATE.currentPlayer === 3);
     if (UI.p4Card) UI.p4Card.classList.toggle('active', GAME_STATE.currentPlayer === 4);
     if (UI.p5Card) UI.p5Card.classList.toggle('active', GAME_STATE.currentPlayer === 5);
+
+    const firstPlayer = GAME_STATE.players[GAME_STATE.currentPlayer];
+    if (firstPlayer && UI.currentTurnName) {
+        UI.currentTurnName.textContent = firstPlayer.name;
+        UI.currentTurnName.className = firstPlayer.nameClass;
+    }
+    if (typeof updateCenterStage === 'function') updateCenterStage();
 
     log(`遊戲開始！玩家操作：${humanFactions.map(id => GAME_STATE.players[id].name).join('、')}。`);
 
@@ -577,6 +586,7 @@ function checkTurn() {
     if (GAME_STATE.gameOver) return;
 
     const currentPlayer = GAME_STATE.players[GAME_STATE.currentPlayer];
+    if (typeof updateCenterStage === 'function') updateCenterStage();
 
     // UI 控制
     enableRollButton(!currentPlayer.isBot);
@@ -666,7 +676,15 @@ function handleRollDice() {
             log(`${player.name} 擲出了 ${rollResult} 點。`);
         }
 
-        UI.dice.textContent = rollResult === 0 ? '💤' : DICE_FACES[rollResult - 1];
+        if (typeof renderInkDice === 'function') {
+            renderInkDice(rollResult);
+        } else {
+            UI.dice.textContent = rollResult === 0 ? '💤' : DICE_FACES[rollResult - 1];
+        }
+        if (typeof showCenterToast === 'function') {
+            const c = (typeof FACTION_VISUALS !== 'undefined' && FACTION_VISUALS[player.id]) ? FACTION_VISUALS[player.id].color : '#b52a23';
+            showCenterToast(rollResult === 0 ? `${player.name}・以逸待勞` : `${player.name} 擲出 ${rollResult} 點`, c);
+        }
 
         movePlayer(player, rollResult);
     }, 600);
@@ -677,7 +695,12 @@ function movePlayer(player, steps) {
     let oldPos = player.position;
     let newPos = (oldPos + steps) % 20;
 
-    // 已依需求取消經過起點發放 $2000 的設定
+    if (typeof animatePieceHop === 'function') {
+        animatePieceHop(player, oldPos, steps, () => {
+            triggerLandEvent(player, MAP_DATA[newPos]);
+        });
+        return;
+    }
 
     player.position = newPos;
     updatePiecesPosition();
@@ -856,6 +879,7 @@ function triggerLandEvent(player, landInfo) {
                 landInfo.defenders = chosen;
                 player.officers = player.officers.filter(id => !chosen.includes(id));
                 updateOfficerCountUI(player.id);
+                updateBoardUI();
                 log(`🔄 【調兵遣將】[電腦] ${player.name} 視察了 ${landInfo.name}，並重新部署了 ${chosen.length} 名武將駐守！`);
             }
 
@@ -926,6 +950,7 @@ function triggerLandEvent(player, landInfo) {
                             landInfo.defenders = selectedIds;
                             player.officers = player.officers.filter(id => !selectedIds.includes(id));
                             updateOfficerCountUI(player.id);
+                            updateBoardUI();
                             log(`${player.name} 重新指派了 ${selectedIds.length} 名武將駐守 ${landInfo.name}。`);
                             askUpgrade();
                         },
@@ -933,6 +958,7 @@ function triggerLandEvent(player, landInfo) {
                             landInfo.defenders = originalDefenders;
                             player.officers = player.officers.filter(id => !originalDefenders.includes(id));
                             updateOfficerCountUI(player.id);
+                            updateBoardUI();
                             log(`${player.name} 取消了更換守將。`);
                             askUpgrade();
                         },
@@ -1014,7 +1040,7 @@ function triggerLandEvent(player, landInfo) {
                     let skillHtml = "";
                     if (OFFICER_SKILLS[id]) {
                         const skill = OFFICER_SKILLS[id];
-                        skillHtml = `<div style="font-size: 11px; margin-top: 5px; color: #ffeb3b; background: rgba(0,0,0,0.4); padding: 2px 5px; border-radius: 4px; display: inline-block;">
+                        skillHtml = `<div style="font-size: 11px; margin-top: 5px; color: #7c4d0e; background: rgba(168,123,40,0.16); border: 1px solid rgba(168,123,40,0.45); padding: 2px 6px; border-radius: 4px; display: inline-block;">
                             <strong>★${skill.name}★</strong>: ${skill.desc}
                         </div>`;
                     }
@@ -1070,7 +1096,7 @@ function executeBuyLand(player, landInfo, selectedIds) {
         let priceDesc = `花費 $${currentPrice}`;
         log(`${player.name} ${priceDesc}佔領了 ${landInfo.name}！派駐 ${selectedIds.length} 名武將守城。`);
 
-        // 更新 UI 標示
+        // 更新 UI 標示與水墨城池建築
         const cell = document.getElementById(`cell-${landInfo.id}`);
         const ownerMarker = cell.querySelector('.owner-marker');
         if (player.id === 1) ownerMarker.classList.add('owner-p1');
@@ -1078,6 +1104,15 @@ function executeBuyLand(player, landInfo, selectedIds) {
         if (player.id === 3) ownerMarker.classList.add('owner-p3');
         if (player.id === 4) ownerMarker.classList.add('owner-p4');
         if (player.id === 5) ownerMarker.classList.add('owner-p5');
+        updateBoardUI();
+        if (typeof showCenterToast === 'function') {
+            const c = (typeof FACTION_VISUALS !== 'undefined' && FACTION_VISUALS[player.id]) ? FACTION_VISUALS[player.id].color : '#2d6a4f';
+            showCenterToast(`${player.name} 佔領 ${landInfo.name}！`, c);
+        }
+        if (typeof spawnInkRippleAtCell === 'function') {
+            const c = (typeof FACTION_VISUALS !== 'undefined' && FACTION_VISUALS[player.id]) ? FACTION_VISUALS[player.id].color : '#2d6a4f';
+            spawnInkRippleAtCell(landInfo.id, c);
+        }
 
         endTurn();
     } catch (e) {
@@ -1280,6 +1315,7 @@ function handleBankrupt(player) {
             log(`${land.name} 成為無主之地。`);
         }
     });
+    updateBoardUI();
 
     if (exiledCount > 0) {
         log(`💨 失去君主的 ${exiledCount} 名將領皆已落難流亡至長安城...（招募系統開啟）`);
@@ -1922,7 +1958,7 @@ function renderSiegeOfficerList() {
         let isHomeCity = (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] === currentSiegeCityId);
         let nameHtml = o.name;
         if (isHomeCity) {
-            nameHtml = `<span style="color:#00bcd4; font-weight:900; text-shadow: 0 0 5px rgba(0,188,212,0.6);">🏠 ${o.name} (+5%)</span>`;
+            nameHtml = `<span style="color:#0e6b78; font-weight:900;">🏠 ${o.name} (+5%)</span>`;
         }
 
         tr.innerHTML = `
@@ -2159,21 +2195,26 @@ function showPlayerOfficers(playerId) {
         });
     }
 
+    const vis = (typeof FACTION_VISUALS !== 'undefined' && FACTION_VISUALS[playerId]) ? FACTION_VISUALS[playerId] : null;
     let html = `
-    <div style="font-weight: bold; margin-bottom: 10px; font-size: 1.1em; color: var(--gold);">
-        總武將數: ${officerList.length} 名
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px; padding:10px 12px; background:rgba(168,123,40,0.12); border:1px solid var(--border-color); border-radius:6px;">
+        ${vis ? `<img src="${vis.portrait}" alt="${player.name}" style="width:52px; height:52px; border-radius:50%; object-fit:cover; border:2.5px solid ${vis.color};">` : ''}
+        <div style="text-align:left;">
+            <div style="font-weight:bold; font-size:1.1rem; color:${vis ? vis.color : 'var(--ink-dark)'};">${vis ? `${vis.clan}・` : ''}${player.name}</div>
+            <div style="font-size:0.86rem; color:var(--ink-mid);">資金：$${player.money} ｜ 總武將數：${officerList.length} 名 ｜ 持有錦囊：${(player.items || []).length} 件</div>
+        </div>
     </div>
-    <div style="max-height: 400px; overflow-y: auto; text-align: left; padding: 10px; background: rgba(0,0,0,0.5); border: 1px inset var(--border-color); color: var(--ink-light);">`;
+    <div style="max-height: 380px; overflow-y: auto; text-align: left; padding: 8px; background: rgba(226,213,190,0.38); border: 1px solid var(--border-color); border-radius: 4px; color: var(--ink-dark);">`;
     
     if (officerList.length === 0) {
-        html += `<p style="text-align:center;">目前麾下無武將跟隨</p>`;
+        html += `<p style="text-align:center; color:var(--ink-light);">目前麾下無武將跟隨</p>`;
     } else {
-        html += `<table style="width:100%; border-collapse: collapse; font-size: 0.9em; text-align: center;">
-                    <tr style="border-bottom: 1px solid #555; background: rgba(255,255,255,0.1);">
-                        <th style="padding: 5px;">姓名</th>
-                        <th style="padding: 5px;">所在地</th>
-                        <th style="padding: 5px;">綜合能力</th>
-                        <th style="padding: 5px;">特技</th>
+        html += `<table style="width:100%; border-collapse: collapse; font-size: 0.88em; text-align: center;">
+                    <tr style="border-bottom: 2px solid var(--border-color); background: rgba(168,123,40,0.16);">
+                        <th style="padding: 6px;">姓名</th>
+                        <th style="padding: 6px;">所在地</th>
+                        <th style="padding: 6px;">綜合能力</th>
+                        <th style="padding: 6px;">特技</th>
                     </tr>`;
         officerList.forEach(item => {
             const o = getOfficer(item.id);
@@ -2186,12 +2227,13 @@ function showPlayerOfficers(playerId) {
                 
                 let total = 0;
                 for(let i=1;i<=6;i++) total += getEffectiveStat(o, i);
+                const statusSuffix = o.isDead ? ' <span style="color:#871c16; font-weight:bold;">(陣亡)</span>' : (o.injuryRate > 0 ? ` <span style="color:#b52a23;">(傷-${o.injuryRate}%)</span>` : '');
                 
-                html += `<tr style="border-bottom: 1px dotted #444; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background=''">
-                            <td style="padding: 5px; color: var(--gold); font-weight: bold;">${o.name}</td>
-                            <td style="padding: 5px;">${item.loc}</td>
-                            <td style="padding: 5px; color: #aaa;">${total}</td>
-                            <td style="padding: 5px; color: #888; font-size: 0.85em;">${skillText}</td>
+                html += `<tr style="border-bottom: 1px dotted var(--border-color);">
+                            <td style="padding: 6px; color: var(--ink-dark); font-weight: bold;">${o.name}${statusSuffix}</td>
+                            <td style="padding: 6px;">${item.loc}</td>
+                            <td style="padding: 6px; color: var(--ink-mid); font-weight:600;">${total}</td>
+                            <td style="padding: 6px; color: var(--primary-color); font-size: 0.85em; font-weight:600;">${skillText}</td>
                          </tr>`;
             }
         });
@@ -2355,7 +2397,7 @@ function renderEncyclopedia() {
         let skillHtml = skillParts.length > 0 ? skillParts.join('<br>') : "-";
         let winRateStr = o.battleCount > 0 ? Math.round((o.winCount / o.battleCount) * 100) + '%' : '-';
         const cumInj = o.cumulativeInjury || 0;
-        const statusText = o.isDead ? `<span style="color:#aaa; font-weight:bold;">💀 陣亡</span>` 
+        const statusText = o.isDead ? `<span style="color:#6b5f52; font-weight:bold;">💀 陣亡</span>` 
                          : cumInj > 0 ? `<span style="color:${cumInj >= 400 ? '#e53935' : cumInj >= 300 ? '#e67e22' : '#888'}">${cumInj}</span>` 
                          : `<span style="color:#4caf50">0</span>`;
 
@@ -2827,8 +2869,9 @@ function restoreUI() {
             }
         }
     });
-    updateBoardUI(); // 更新價值與等級文字
+    updateBoardUI(); // 更新水墨城池建築、價值與等級
     updateAllianceUI(); // 恢復同盟徽章
+    if (typeof updateCenterStage === 'function') updateCenterStage();
 
     // 4. 重建日誌
     UI.logPanel.innerHTML = '';

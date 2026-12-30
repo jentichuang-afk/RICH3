@@ -194,6 +194,10 @@ function updateOfficerCountUI(playerId) {
 }
 
 function updateBoardUI() {
+    if (typeof renderInkBoardCells === 'function') {
+        renderInkBoardCells();
+        return;
+    }
     MAP_DATA.forEach(land => {
         const cell = document.getElementById(`cell-${land.id}`);
         if (cell) {

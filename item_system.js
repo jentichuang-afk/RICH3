@@ -596,10 +596,20 @@ function renderInventory(player) {
 
         let cooldownTag = '';
         if (isOnCooldown) {
-            cooldownTag = ` <span style="color:#ff9800; font-weight:bold;">⏳ 冷卻中 (剩 ${cooldownRemaining} 回合)</span>`;
+            cooldownTag = ` <span style="color:#b86b1b; font-weight:bold;">⏳ 冷卻中 (剩 ${cooldownRemaining} 回合)</span>`;
         }
 
-        div.innerHTML = `<strong>${item.name}</strong>${extraDesc}${cooldownTag}<br><small>${item.desc}</small>`;
+        const iconSvg = typeof getItemIconSVG === 'function' ? getItemIconSVG(item.id) : '';
+        div.innerHTML = `
+            <div class="item-card-inner">
+                <div class="item-icon-box">${iconSvg}</div>
+                <div class="item-card-body">
+                    <div class="item-card-head">
+                        <strong>${item.name}</strong>${extraDesc}${cooldownTag}
+                    </div>
+                    <div class="item-card-desc">${item.desc}</div>
+                </div>
+            </div>`;
         if (isDisabled) {
             div.style.opacity = '0.5';
             div.style.cursor = 'not-allowed';
@@ -646,7 +656,7 @@ function showChanganModal(player, offeredIds) {
         let skillHtml = '';
         if (OFFICER_SKILLS[id]) {
             const skill = OFFICER_SKILLS[id];
-            skillHtml = `<div style="font-size: 11px; margin-top: 5px; color: #ffeb3b; background: rgba(0,0,0,0.4); padding: 2px 5px; border-radius: 4px;">
+            skillHtml = `<div style="font-size: 11px; margin-top: 5px; color: #7c4d0e; background: rgba(168,123,40,0.16); border: 1px solid rgba(168,123,40,0.4); padding: 2px 6px; border-radius: 4px;">
                 <strong>★${skill.name}★</strong>: ${skill.desc}
             </div>`;
         }
@@ -796,11 +806,32 @@ function showChanganShopModal(player) {
             disableReason = '(已達單局上限)';
         }
 
+        const iconSvg = typeof getItemIconSVG === 'function' ? getItemIconSVG(item.id) : '';
         if (isDisabled) {
             div.style.opacity = '0.5';
-            div.innerHTML = `<strong>${item.name}</strong> <span style="color:#f44336;">${disableReason}</span><br><small>${item.desc}</small>`;
+            div.innerHTML = `
+                <div class="item-card-inner">
+                    <div class="item-icon-box">${iconSvg}</div>
+                    <div class="item-card-body">
+                        <div class="item-card-head">
+                            <strong>${item.name}</strong>
+                            <span style="color:#b52a23; font-size:0.76rem; font-weight:700;">${disableReason}</span>
+                        </div>
+                        <div class="item-card-desc">${item.desc}</div>
+                    </div>
+                </div>`;
         } else {
-            div.innerHTML = `<strong>${item.name}</strong> <span style="float:right;">$${item.price}</span><br><small>${item.desc}</small>`;
+            div.innerHTML = `
+                <div class="item-card-inner">
+                    <div class="item-icon-box">${iconSvg}</div>
+                    <div class="item-card-body">
+                        <div class="item-card-head">
+                            <strong>${item.name}</strong>
+                            <span class="item-card-price">$${item.price}</span>
+                        </div>
+                        <div class="item-card-desc">${item.desc}</div>
+                    </div>
+                </div>`;
             div.onclick = () => {
                 document.querySelectorAll('#changan-item-list .officer-item').forEach(el => el.classList.remove('selected'));
                 div.classList.add('selected');

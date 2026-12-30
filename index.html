@@ -4,282 +4,401 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>三國大富翁 - 水墨風</title>
-    <link rel="stylesheet" href="style.css?v=2.7.0">
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <meta name="description" content="水墨丹青風格《三國大富翁》策略桌遊——五大勢力、百名三國與戰國名將、攻城略地與錦囊奇謀。">
+    <title>三國大富翁 — 水墨丹青卷</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='8' fill='%23b52a23' stroke='%23efe6d5' stroke-width='4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' fill='%23efe6d5' font-family='serif' font-weight='bold'%3E國%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="style.css?v=3.0.1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
     <!-- Google Identity Services & API -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://apis.google.com/js/api.js"></script>
 </head>
 
 <body>
+    <!-- 宣紙水墨煙嵐與落梅粒子氛圍畫布 -->
+    <canvas id="ink-atmosphere" aria-hidden="true"></canvas>
+
+    <!-- 開局水墨卷軸畫面 -->
     <div id="start-screen" class="start-screen">
-        <div class="start-content" id="start-screen-stage1">
-            <h1>三國大富翁</h1>
-            <p>請選擇遊玩人數：</p>
-            <div class="player-count-btns">
-                <button class="btn" onclick="selectPlayerCount(1)">單人 (與電腦對抗)</button>
-                <button class="btn" onclick="selectPlayerCount(2)">雙人對戰</button>
-                <button class="btn" onclick="selectPlayerCount(3)">3 人遊玩</button>
-                <button class="btn" onclick="selectPlayerCount(4)">4 人大亂鬥</button>
-                <button class="btn" onclick="selectPlayerCount(5)">5 人終極大亂鬥</button>
+        <div class="start-scroll-card">
+            <div class="start-hero-banner">
+                <img src="assets/start_hero.jpg" alt="群雄逐鹿水墨山河圖" class="start-hero-img">
+                <div class="start-hero-overlay">
+                    <div class="start-title-lockup">
+                        <span class="vermilion-seal">水墨卷</span>
+                        <h1>三國大富翁</h1>
+                    </div>
+                    <p class="start-hero-tagline">山河入畫・群雄逐鹿・天下誰屬</p>
+                </div>
             </div>
-        </div>
-        <div class="start-content hidden" id="start-screen-stage2">
-            <h1>選擇勢力</h1>
-            <p>請為玩家 <span id="current-selecting-player">1</span> 選擇陣營：</p>
-            <div class="faction-btns">
-                <button id="btn-faction-1" class="btn btn-faction-1" onclick="selectFaction(1)">蜀 (劉備)</button>
-                <button id="btn-faction-2" class="btn btn-faction-2" onclick="selectFaction(2)">魏 (曹操)</button>
-                <button id="btn-faction-3" class="btn btn-faction-3" onclick="selectFaction(3)">吳 (孫權)</button>
-                <button id="btn-faction-4" class="btn btn-faction-4" onclick="selectFaction(4)">群雄 (董卓)</button>
-                <button id="btn-faction-5" class="btn btn-faction-5" onclick="selectFaction(5)">戰國 (信長)</button>
+
+            <div class="start-content" id="start-screen-stage1">
+                <p class="start-prompt">請擇定對弈人數，展開山河棋局</p>
+                <div class="player-count-btns">
+                    <button class="btn ink-choice-btn" onclick="selectPlayerCount(1)">
+                        <span class="choice-main">單人逐鹿</span>
+                        <small>獨戰四路群雄電腦</small>
+                    </button>
+                    <button class="btn ink-choice-btn" onclick="selectPlayerCount(2)">
+                        <span class="choice-main">雙雄對弈</span>
+                        <small>2 人同台較勁</small>
+                    </button>
+                    <button class="btn ink-choice-btn" onclick="selectPlayerCount(3)">
+                        <span class="choice-main">三足鼎立</span>
+                        <small>3 人運籌帷幄</small>
+                    </button>
+                    <button class="btn ink-choice-btn" onclick="selectPlayerCount(4)">
+                        <span class="choice-main">四方爭霸</span>
+                        <small>4 人群雄並起</small>
+                    </button>
+                    <button class="btn ink-choice-btn" onclick="selectPlayerCount(5)">
+                        <span class="choice-main">五雄亂世</span>
+                        <small>5 人終極大亂鬥</small>
+                    </button>
+                </div>
+            </div>
+
+            <div class="start-content hidden" id="start-screen-stage2">
+                <p class="start-prompt">請為 <strong>玩家 <span id="current-selecting-player">1</span></strong> 擇定執棋勢力</p>
+                <div class="faction-btns">
+                    <button id="btn-faction-1" class="faction-hero-card faction-card-1" onclick="selectFaction(1)">
+                        <div class="faction-portrait-wrap">
+                            <img src="assets/lord_1.jpg" alt="劉備水墨畫像">
+                            <span class="faction-seal-tag">蜀</span>
+                        </div>
+                        <span class="faction-hero-name">劉備</span>
+                        <small>仁德蜀漢</small>
+                    </button>
+                    <button id="btn-faction-2" class="faction-hero-card faction-card-2" onclick="selectFaction(2)">
+                        <div class="faction-portrait-wrap">
+                            <img src="assets/lord_2.jpg" alt="曹操水墨畫像">
+                            <span class="faction-seal-tag">魏</span>
+                        </div>
+                        <span class="faction-hero-name">曹操</span>
+                        <small>雄才曹魏</small>
+                    </button>
+                    <button id="btn-faction-3" class="faction-hero-card faction-card-3" onclick="selectFaction(3)">
+                        <div class="faction-portrait-wrap">
+                            <img src="assets/lord_3.jpg" alt="孫權水墨畫像">
+                            <span class="faction-seal-tag">吳</span>
+                        </div>
+                        <span class="faction-hero-name">孫權</span>
+                        <small>虎踞東吳</small>
+                    </button>
+                    <button id="btn-faction-4" class="faction-hero-card faction-card-4" onclick="selectFaction(4)">
+                        <div class="faction-portrait-wrap">
+                            <img src="assets/lord_4.jpg" alt="董卓水墨畫像">
+                            <span class="faction-seal-tag">董</span>
+                        </div>
+                        <span class="faction-hero-name">董卓</span>
+                        <small>西涼群雄</small>
+                    </button>
+                    <button id="btn-faction-5" class="faction-hero-card faction-card-5" onclick="selectFaction(5)">
+                        <div class="faction-portrait-wrap">
+                            <img src="assets/lord_5.jpg" alt="織田信長水墨畫像">
+                            <span class="faction-seal-tag">織</span>
+                        </div>
+                        <span class="faction-hero-name">信長</span>
+                        <small>戰國霸主</small>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
 
+    <!-- 主遊戲宣紙卷軸容器 -->
     <div class="container">
-        <header>
-            <h1>三國大富翁</h1>
-            <p class="subtitle">群雄逐鹿，天下誰屬</p>
+        <div class="scroll-roller scroll-roller-top" aria-hidden="true"></div>
+
+        <header class="game-header">
+            <div class="header-left">
+                <span class="vermilion-seal header-seal">丹青</span>
+                <div class="header-titles">
+                    <h2 class="brand-title">三國大富翁</h2>
+                    <p class="subtitle">群雄逐鹿，天下誰屬</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="btn-show-encyclopedia" class="btn secondary-btn header-btn">📜 武將圖鑑</button>
+                <button id="btn-restart-game" class="btn secondary-btn header-btn">🔄 重開一局</button>
+            </div>
         </header>
 
         <div class="game-area">
-            <!-- 左側狀態與控制區 -->
-            <div class="sidebar">
-
+            <!-- 左側：五主公畫像狀態與行軍控制卷 -->
+            <aside class="sidebar">
                 <div class="status-panel">
                     <div class="player-card p1-card active" id="p1-card">
-                        <div class="avatar p1-avatar">劉</div>
+                        <div class="avatar p1-avatar">
+                            <img src="assets/lord_1.jpg" alt="劉備">
+                            <span class="avatar-seal">蜀</span>
+                        </div>
                         <div class="info">
                             <h2>劉備 (綠方)</h2>
-                            <p>資金: <span id="p1-money" class="money">15000</span></p>
-                            <p class="officer-count">閒置武將: <span id="p1-officers">0</span></p>
+                            <div class="stat-line">
+                                <span class="stat-chip money-chip">💰 <span id="p1-money" class="money">15000</span></span>
+                                <span class="stat-chip officer-count">⚔️ <span id="p1-officers">0</span>將</span>
+                            </div>
                         </div>
                     </div>
 
                     <div class="player-card p2-card" id="p2-card">
-                        <div class="avatar p2-avatar">曹</div>
+                        <div class="avatar p2-avatar">
+                            <img src="assets/lord_2.jpg" alt="曹操">
+                            <span class="avatar-seal">魏</span>
+                        </div>
                         <div class="info">
                             <h2>曹操 (藍方)</h2>
-                            <p>資金: <span id="p2-money" class="money">15000</span></p>
-                            <p class="officer-count">閒置武將: <span id="p2-officers">0</span></p>
+                            <div class="stat-line">
+                                <span class="stat-chip money-chip">💰 <span id="p2-money" class="money">15000</span></span>
+                                <span class="stat-chip officer-count">⚔️ <span id="p2-officers">0</span>將</span>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- 玩家 3 -->
                     <div class="player-card p3-card" id="p3-card">
-                        <div class="avatar p3-avatar">孫</div>
+                        <div class="avatar p3-avatar">
+                            <img src="assets/lord_3.jpg" alt="孫權">
+                            <span class="avatar-seal">吳</span>
+                        </div>
                         <div class="info">
                             <h2>孫權 (紅方)</h2>
-                            <p>資金: <span id="p3-money" class="money">15000</span></p>
-                            <p class="officer-count">閒置武將: <span id="p3-officers">0</span></p>
+                            <div class="stat-line">
+                                <span class="stat-chip money-chip">💰 <span id="p3-money" class="money">15000</span></span>
+                                <span class="stat-chip officer-count">⚔️ <span id="p3-officers">0</span>將</span>
+                            </div>
                         </div>
                     </div>
-                    <!-- 玩家 4 -->
+
                     <div class="player-card p4-card" id="p4-card">
-                        <div class="avatar p4-avatar">董</div>
+                        <div class="avatar p4-avatar">
+                            <img src="assets/lord_4.jpg" alt="董卓">
+                            <span class="avatar-seal">董</span>
+                        </div>
                         <div class="info">
                             <h2>董卓 (紫方)</h2>
-                            <p>資金: <span id="p4-money" class="money">15000</span></p>
-                            <p class="officer-count">閒置武將: <span id="p4-officers">0</span></p>
+                            <div class="stat-line">
+                                <span class="stat-chip money-chip">💰 <span id="p4-money" class="money">15000</span></span>
+                                <span class="stat-chip officer-count">⚔️ <span id="p4-officers">0</span>將</span>
+                            </div>
                         </div>
                     </div>
-                    <!-- 玩家 5 -->
+
                     <div class="player-card p5-card" id="p5-card">
-                        <div class="avatar p5-avatar">信</div>
+                        <div class="avatar p5-avatar">
+                            <img src="assets/lord_5.jpg" alt="信長">
+                            <span class="avatar-seal">織</span>
+                        </div>
                         <div class="info">
                             <h2>信長 (橘方)</h2>
-                            <p>資金: <span id="p5-money" class="money">15000</span></p>
-                            <p class="officer-count">閒置武將: <span id="p5-officers">0</span></p>
+                            <div class="stat-line">
+                                <span class="stat-chip money-chip">💰 <span id="p5-money" class="money">15000</span></span>
+                                <span class="stat-chip officer-count">⚔️ <span id="p5-officers">0</span>將</span>
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 <div class="control-panel">
                     <div class="turn-indicator">
-                        🎲 當前回合: <strong id="current-turn-name" class="p1-text">劉備</strong>
+                        <span class="turn-label">當前回合</span>
+                        <strong id="current-turn-name" class="p1-text">劉備</strong>
                     </div>
 
                     <div class="dice-container">
-                        <div id="dice" class="dice">⚀</div>
-                        <button id="btn-roll" class="btn primary-btn" disabled>擲骰子</button>
-                        <button id="btn-use-item" class="btn warning-btn" disabled
-                            style="margin-left: 10px;">使用道具</button>
+                        <div id="dice" class="dice" aria-live="polite">⚀</div>
+                        <div class="action-btn-group">
+                            <button id="btn-roll" class="btn primary-btn" disabled>擲骰行軍</button>
+                            <button id="btn-use-item" class="btn warning-btn" disabled>錦囊妙計</button>
+                        </div>
                     </div>
 
+                    <div class="log-header">戰況史記</div>
                     <div class="log-panel" id="log-panel">
-                        <p>遊戲開始！由劉備先攻。</p>
-                    </div>
-
-
-
-                    <div style="margin-top: 8px; text-align: center;">
-                        <button id="btn-show-encyclopedia" class="btn secondary-btn"
-                            style="width: 100%;">查看武將圖鑑</button>
-                    </div>
-                    <div style="margin-top: 8px; text-align: center;">
-                        <button id="btn-restart-game" class="btn secondary-btn"
-                            style="width: 100%; background-color: #95a5a6; border-color: #7f8c8d; font-size: 0.8rem;">重新開始遊戲</button>
+                        <p>畫卷初展，群雄蓄勢待發。</p>
                     </div>
                 </div>
-            </div>
+            </aside>
 
-            <!-- 右側：地圖 + 存檔面板 (垂直排列) -->
-            <div class="board-wrapper">
+            <!-- 右側：水墨山河棋盤 + 存檔卷 -->
+            <main class="board-wrapper">
+                <div class="board-container">
+                    <div class="board" id="board">
+                        <!-- 20 格地圖 (6x6 外框) -->
+                        <!-- 上排 -->
+                        <div class="cell" id="cell-0" data-index="0" style="grid-area: 1 / 1;">
+                            <span class="city-name">水鏡莊</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-1" data-index="1" style="grid-area: 1 / 2;">
+                            <span class="city-name">長安</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-2" data-index="2" style="grid-area: 1 / 3;">
+                            <span class="city-name">洛陽</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-3" data-index="3" style="grid-area: 1 / 4;">
+                            <span class="city-name">許昌</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-4" data-index="4" style="grid-area: 1 / 5;">
+                            <span class="city-name">鄴城</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-5" data-index="5" style="grid-area: 1 / 6;">
+                            <span class="city-name">下邳</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <!-- 右側 -->
+                        <div class="cell" id="cell-6" data-index="6" style="grid-area: 2 / 6;">
+                            <span class="city-name">宛城</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-7" data-index="7" style="grid-area: 3 / 6;">
+                            <span class="city-name">襄陽</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-8" data-index="8" style="grid-area: 4 / 6;">
+                            <span class="city-name">江陵</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-9" data-index="9" style="grid-area: 5 / 6;">
+                            <span class="city-name">長沙</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <!-- 下排 -->
+                        <div class="cell" id="cell-10" data-index="10" style="grid-area: 6 / 6;">
+                            <span class="city-name">奇珍閣</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-11" data-index="11" style="grid-area: 6 / 5;">
+                            <span class="city-name">廬江</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-12" data-index="12" style="grid-area: 6 / 4;">
+                            <span class="city-name">建業</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-13" data-index="13" style="grid-area: 6 / 3;">
+                            <span class="city-name">永安</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-14" data-index="14" style="grid-area: 6 / 2;">
+                            <span class="city-name">成都</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-15" data-index="15" style="grid-area: 6 / 1;">
+                            <span class="city-name">漢中</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <!-- 左側 (日本戰國區域) -->
+                        <div class="cell" id="cell-16" data-index="16" style="grid-area: 5 / 1;">
+                            <span class="city-name">京都</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-17" data-index="17" style="grid-area: 4 / 1;">
+                            <span class="city-name">大阪</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-18" data-index="18" style="grid-area: 3 / 1;">
+                            <span class="city-name">名古屋</span>
+                            <div class="owner-marker"></div>
+                        </div>
+                        <div class="cell" id="cell-19" data-index="19" style="grid-area: 2 / 1;">
+                            <span class="city-name">江戶</span>
+                            <div class="owner-marker"></div>
+                        </div>
 
-            <!-- 遊戲地圖區 -->
-            <div class="board-container">
-                <div class="board" id="board">
-                    <!-- 20 格地圖 (6x6 外框) -->
-                    <!-- 上排 -->
-                    <div class="cell" id="cell-0" data-index="0" style="grid-area: 1 / 1;">
-                        <span class="city-name">長安<br><small>招募</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-1" data-index="1" style="grid-area: 1 / 2;">
-                        <span class="city-name">洛陽<br><small>$2500</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-2" data-index="2" style="grid-area: 1 / 3;">
-                        <span class="city-name">許昌<br><small>$1800</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-3" data-index="3" style="grid-area: 1 / 4;">
-                        <span class="city-name">宛城<br><small>$1300</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-4" data-index="4" style="grid-area: 1 / 5;">
-                        <span class="city-name">鄴城<br><small>$1600</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-5" data-index="5" style="grid-area: 1 / 6;">
-                        <span class="city-name">下邳<br><small>$1500</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <!-- 右側 -->
-                    <div class="cell" id="cell-6" data-index="6" style="grid-area: 2 / 6;">
-                        <span class="city-name">臨淄<br><small>$1500</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-7" data-index="7" style="grid-area: 3 / 6;">
-                        <span class="city-name">徐州<br><small>$1500</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-8" data-index="8" style="grid-area: 4 / 6;">
-                        <span class="city-name">建業<br><small>$2000</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-9" data-index="9" style="grid-area: 5 / 6;">
-                        <span class="city-name">廬江<br><small>$1500</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <!-- 下排 -->
-                    <div class="cell" id="cell-10" data-index="10" style="grid-area: 6 / 6;">
-                        <span class="city-name">江夏<br><small>招募/道具</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-11" data-index="11" style="grid-area: 6 / 5;">
-                        <span class="city-name">襄陽<br><small>$1800</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-12" data-index="12" style="grid-area: 6 / 4;">
-                        <span class="city-name">成都<br><small>$2000</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-13" data-index="13" style="grid-area: 6 / 3;">
-                        <span class="city-name">江州<br><small>$1200</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-14" data-index="14" style="grid-area: 6 / 2;">
-                        <span class="city-name">梓潼<br><small>$1200</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-15" data-index="15" style="grid-area: 6 / 1;">
-                        <span class="city-name">漢中<br><small>$1100</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <!-- 左側 (日本區域) -->
-                    <div class="cell" id="cell-16" data-index="16" style="grid-area: 5 / 1;">
-                        <span class="city-name">京都<br><small>$2200</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-17" data-index="17" style="grid-area: 4 / 1;">
-                        <span class="city-name">大阪<br><small>$1800</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-18" data-index="18" style="grid-area: 3 / 1;">
-                        <span class="city-name">江戶<br><small>$2000</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
-                    <div class="cell" id="cell-19" data-index="19" style="grid-area: 2 / 1;">
-                        <span class="city-name">名古屋<br><small>$1500</small></span>
-                        <div class="owner-marker"></div>
-                    </div>
+                        <!-- 地圖中央：宋畫水墨山河全景與即時戰況印章 -->
+                        <div class="board-center">
+                            <img src="assets/board_landscape.jpg" alt="水墨千里江山圖" class="board-center-painting">
+                            <div class="board-center-vignette"></div>
 
-                    <!-- 地圖中央裝飾 -->
-                    <div class="board-center">
-                        <div class="center-art">群雄<br>逐鹿</div>
-                        <div id="version-stamp" style="
-                            margin-top: 6px;
-                            font-size: 0.55rem;
-                            color: rgba(255,220,120,0.65);
-                            font-family: 'Courier New', monospace;
-                            letter-spacing: 0.03em;
-                            line-height: 1.5;
-                            text-align: center;
-                        ">
-                            更新<br>2026/05/30<br>16:30
+                            <div class="center-top-bar">
+                                <span id="center-round-seal" class="round-seal">第 1 回圈</span>
+                                <span id="version-stamp" class="version-stamp">水墨丹青版 v3.0</span>
+                            </div>
+
+                            <div class="center-calligraphy">
+                                <div class="center-art">群雄逐鹿</div>
+                                <div class="center-chop">天下</div>
+                            </div>
+
+                            <div id="center-ink-toast" class="center-ink-toast" aria-live="polite"></div>
+
+                            <div id="center-turn-banner" class="center-turn-banner">
+                                <img src="assets/lord_1.jpg" alt="劉備" class="center-turn-avatar">
+                                <div class="center-turn-meta">
+                                    <span class="center-turn-label">執棋主公</span>
+                                    <strong style="color:#2d6a4f;">蜀漢・劉備</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 玩家畫像棋子 -->
+                        <div id="piece-p1" class="piece piece-p1" title="劉備">
+                            <img src="assets/lord_1.jpg" alt="劉">
+                            <span class="piece-badge">劉</span>
+                        </div>
+                        <div id="piece-p2" class="piece piece-p2" title="曹操">
+                            <img src="assets/lord_2.jpg" alt="曹">
+                            <span class="piece-badge">曹</span>
+                        </div>
+                        <div id="piece-p3" class="piece piece-p3" title="孫權">
+                            <img src="assets/lord_3.jpg" alt="孫">
+                            <span class="piece-badge">孫</span>
+                        </div>
+                        <div id="piece-p4" class="piece piece-p4" title="董卓">
+                            <img src="assets/lord_4.jpg" alt="董">
+                            <span class="piece-badge">董</span>
+                        </div>
+                        <div id="piece-p5" class="piece piece-p5" title="信長">
+                            <img src="assets/lord_5.jpg" alt="信">
+                            <span class="piece-badge">信</span>
                         </div>
                     </div>
-
-                    <!-- 玩家棋子 -->
-                    <div id="piece-p1" class="piece piece-p1">劉</div>
-                    <div id="piece-p2" class="piece piece-p2">曹</div>
-                    <div id="piece-p3" class="piece piece-p3">孫</div>
-                    <div id="piece-p4" class="piece piece-p4">董</div>
-                    <div id="piece-p5" class="piece piece-p5">信</div>
-                </div>
-            </div> <!-- end board-container -->
-
-            <!-- 💾 遊戲存檔與雲端同步面板 (地圖正下方) -->
-            <div class="cloud-sync-panel" id="drive-sync-panel" style="display: flex; gap: 20px; flex-wrap: wrap; text-align: left;">
-                <!-- 左側：本機快速存讀檔與檔案匯出匯入 -->
-                <div style="flex: 1; min-width: 250px; border-right: 1px solid rgba(184, 152, 73, 0.25); padding-right: 15px;">
-                    <div class="sync-header" style="display: flex; align-items: center; gap: 5px;">💾 本機快速存讀與檔案移轉</div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                        <button id="btn-save-game" class="btn secondary-btn" style="padding: 6px; font-size: 0.85rem; border-color: #27ae60; color: #2ecc71; border-radius: 4px;">💾 快速存檔</button>
-                        <button id="btn-load-game" class="btn secondary-btn" style="padding: 6px; font-size: 0.85rem; border-color: #2980b9; color: #3498db; border-radius: 4px;">📂 快速讀檔</button>
-                        <button id="btn-export-game" class="btn secondary-btn" style="padding: 6px; font-size: 0.8rem; border-color: var(--gold); color: var(--gold); border-radius: 4px;">📤 匯出存檔檔</button>
-                        <button id="btn-import-game" class="btn secondary-btn" style="padding: 6px; font-size: 0.8rem; border-color: var(--gold); color: var(--gold); border-radius: 4px;">📥 匯入存檔檔</button>
-                    </div>
-                    <input type="file" id="input-import-game" accept=".json" style="display:none;">
                 </div>
 
-                <!-- 右側：雲端硬碟同步 (僅限 HTTP localhost 或 HTTPS 網域環境) -->
-                <div style="flex: 1.2; min-width: 280px;">
-                    <div class="sync-header" style="display: flex; align-items: center; gap: 5px;">☁️ 雲端硬碟同步 (限本機/HTTPS)</div>
-                    <div id="drive-auth-logged-out">
-                        <button id="btn-drive-login" class="btn google-btn" style="width: 100%; border-radius: 4px; padding: 7px;">授權 Google 登入</button>
-                    </div>
-                    <div id="drive-auth-logged-in" class="hidden">
-                        <div class="user-info" style="margin-bottom:6px; justify-content: flex-start;">
-                            <span id="drive-user-name" style="font-weight:bold; color:var(--gold); font-size: 0.85rem;">已授權雲端硬碟</span>
-                            <button id="btn-drive-logout" class="btn-text" style="margin-left:10px; font-size: 0.8rem;">清除授權</button>
+                <!-- 存檔與雲端同步卷 -->
+                <div class="cloud-sync-panel" id="drive-sync-panel">
+                    <div class="sync-col sync-local">
+                        <div class="sync-header">📜 卷軸存讀與移轉</div>
+                        <div class="local-save-grid">
+                            <button id="btn-save-game" class="btn sync-mini-btn">💾 快速存檔</button>
+                            <button id="btn-load-game" class="btn sync-mini-btn">📂 快速讀檔</button>
+                            <button id="btn-export-game" class="btn sync-mini-btn">📤 匯出存檔</button>
+                            <button id="btn-import-game" class="btn sync-mini-btn">📥 匯入存檔</button>
                         </div>
-                        <div id="save-slots-grid"></div>
+                        <input type="file" id="input-import-game" accept=".json" style="display:none;">
+                    </div>
+
+                    <div class="sync-col sync-drive">
+                        <div class="sync-header">☁️ 雲端硬碟同步 (本機/HTTPS)</div>
+                        <div id="drive-auth-logged-out">
+                            <button id="btn-drive-login" class="btn google-btn">授權 Google 登入</button>
+                        </div>
+                        <div id="drive-auth-logged-in" class="hidden">
+                            <div class="user-info">
+                                <span id="drive-user-name" class="drive-user-label">已授權雲端硬碟</span>
+                                <button id="btn-drive-logout" class="btn-text">清除授權</button>
+                            </div>
+                            <div id="save-slots-grid"></div>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </main>
+        </div>
 
-            </div> <!-- end board+panel wrapper -->
-        </div> <!-- end game-area -->
+        <div class="scroll-roller scroll-roller-bottom" aria-hidden="true"></div>
 
-        <!-- 彈出視窗 (佔領/付費) -->
+        <!-- 彈出視窗 (佔領/付費/戰報) -->
         <div id="modal" class="modal hidden">
             <div class="modal-content">
                 <h3 id="modal-title">系統提示</h3>
-                <p id="modal-message">訊息</p>
+                <div id="modal-message" class="modal-body-text">訊息</div>
                 <div class="modal-actions">
                     <button id="btn-modal-yes" class="btn primary-btn">確定</button>
                     <button id="btn-modal-extra" class="btn warning-btn" style="display:none;">額外選項</button>
@@ -290,78 +409,69 @@
 
         <!-- 武將選擇視窗 (守城/攻城) -->
         <div id="officer-modal" class="modal hidden">
-            <div class="modal-content encyclopedia-modal-content" style="max-width: 850px; width: 95%;">
+            <div class="modal-content encyclopedia-modal-content" style="max-width: 880px; width: 95%;">
                 <h3 id="officer-modal-title">指派武將 (請選擇 1~3 名)</h3>
                 <p id="officer-modal-message">訊息</p>
 
-                <!-- 攻防能力個別對比區塊 (Phase 22 Update) -->
-                <div id="officer-compare-panel"
-                    style="display: none; background: rgba(255,255,255,0.05); border: 2px solid var(--border-color); padding: 5px; margin-bottom: 10px; border-radius: 5px; text-align: center;">
-                    <div id="officer-win-rate"
-                        style="color: #c0392b; font-size: 1.1rem; font-weight: bold; margin-bottom: 5px;">請先選擇作戰武將...
-                    </div>
-                    <!-- Phase 69: 臨陣磨槍 Checkbox -->
-                    <div id="siege-buff-container" style="display: none; margin-bottom: 5px; color: #d35400; font-weight: bold;">
+                <!-- 攻防能力個別對比區塊 -->
+                <div id="officer-compare-panel" class="compare-panel" style="display: none;">
+                    <div id="officer-win-rate" class="win-rate-banner">請先選擇作戰武將...</div>
+                    <div id="siege-buff-container" class="siege-buff-box" style="display: none;">
                         <label>
                             <input type="checkbox" id="use-siege-buff-checkbox">
                             使用錦囊「臨陣磨槍」(全能力+10%)
                         </label>
                     </div>
-                    <table style="width: 100%; border-collapse: collapse; font-size: 0.95rem;">
+                    <table class="compare-table">
                         <tbody>
-                            <tr style="font-weight: bold; background: rgba(255,255,255,0.1);">
-                                <td style="padding: 4px; width: 22%; color: var(--primary-color);">我軍出擊
-                                    <br><small>(加成後)</small>
-                                </td>
-                                <td style="padding: 4px; width: 13%;"><span id="atk-stat-1">-</span></td>
-                                <td style="padding: 4px; width: 13%;"><span id="atk-stat-2">-</span></td>
-                                <td style="padding: 4px; width: 13%;"><span id="atk-stat-3">-</span></td>
-                                <td style="padding: 4px; width: 13%;"><span id="atk-stat-4">-</span></td>
-                                <td style="padding: 4px; width: 13%;"><span id="atk-stat-5">-</span></td>
-                                <td style="padding: 4px; width: 13%;"><span id="atk-stat-6">-</span></td>
+                            <tr class="compare-row-atk">
+                                <td>我軍出擊<br><small>(加成後)</small></td>
+                                <td><span id="atk-stat-1">-</span></td>
+                                <td><span id="atk-stat-2">-</span></td>
+                                <td><span id="atk-stat-3">-</span></td>
+                                <td><span id="atk-stat-4">-</span></td>
+                                <td><span id="atk-stat-5">-</span></td>
+                                <td><span id="atk-stat-6">-</span></td>
                             </tr>
-                            <tr style="font-size: 0.85rem; color: var(--ink-light);">
-                                <td style="padding: 2px;">項目</td>
-                                <td style="padding: 2px;">武力</td>
-                                <td style="padding: 2px;">智力</td>
-                                <td style="padding: 2px;">統率</td>
-                                <td style="padding: 2px;">政治</td>
-                                <td style="padding: 2px;">魅力</td>
-                                <td style="padding: 2px;">運氣</td>
+                            <tr class="compare-row-head">
+                                <td>項目</td>
+                                <td>武力</td>
+                                <td>智力</td>
+                                <td>統率</td>
+                                <td>政治</td>
+                                <td>魅力</td>
+                                <td>運氣</td>
                             </tr>
-                            <tr style="font-weight: bold; background: rgba(255,255,255,0.1);">
-                                <td style="padding: 4px; color: var(--ink-light);">敵軍防守 <br><small>(含城池優勢)</small></td>
-                                <td style="padding: 4px;"><span id="def-stat-1">-</span></td>
-                                <td style="padding: 4px;"><span id="def-stat-2">-</span></td>
-                                <td style="padding: 4px;"><span id="def-stat-3">-</span></td>
-                                <td style="padding: 4px;"><span id="def-stat-4">-</span></td>
-                                <td style="padding: 4px;"><span id="def-stat-5">-</span></td>
-                                <td style="padding: 4px;"><span id="def-stat-6">-</span></td>
+                            <tr class="compare-row-def">
+                                <td>敵軍防守<br><small>(含城池優勢)</small></td>
+                                <td><span id="def-stat-1">-</span></td>
+                                <td><span id="def-stat-2">-</span></td>
+                                <td><span id="def-stat-3">-</span></td>
+                                <td><span id="def-stat-4">-</span></td>
+                                <td><span id="def-stat-5">-</span></td>
+                                <td><span id="def-stat-6">-</span></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
-                <div class="encyclopedia-table-container" style="max-height: 400px; margin-bottom: 15px;">
+                <div class="encyclopedia-table-container" style="max-height: 380px; margin-bottom: 14px;">
                     <table id="officer-select-table" class="encyclopedia-table">
                         <thead>
                             <tr>
                                 <th>☑</th>
-                                <th data-sort-siege="name" class="sortable-siege" style="cursor: pointer;">姓名 ↕</th>
-                                <th data-sort-siege="1" class="sortable-siege" style="cursor: pointer;">武力 ↕</th>
-                                <th data-sort-siege="2" class="sortable-siege" style="cursor: pointer;">智力 ↕</th>
-                                <th data-sort-siege="3" class="sortable-siege" style="cursor: pointer;">統率 ↕</th>
-                                <th data-sort-siege="4" class="sortable-siege" style="cursor: pointer;">政治 ↕</th>
-                                <th data-sort-siege="5" class="sortable-siege" style="cursor: pointer;">魅力 ↕</th>
-                                <th data-sort-siege="6" class="sortable-siege" style="cursor: pointer;">運氣 ↕</th>
-                                <th data-sort-siege="total" class="sortable-siege"
-                                    style="cursor: pointer; color:var(--primary-color);">總和 ↕</th>
+                                <th data-sort-siege="name" class="sortable-siege">姓名 ↕</th>
+                                <th data-sort-siege="1" class="sortable-siege">武力 ↕</th>
+                                <th data-sort-siege="2" class="sortable-siege">智力 ↕</th>
+                                <th data-sort-siege="3" class="sortable-siege">統率 ↕</th>
+                                <th data-sort-siege="4" class="sortable-siege">政治 ↕</th>
+                                <th data-sort-siege="5" class="sortable-siege">魅力 ↕</th>
+                                <th data-sort-siege="6" class="sortable-siege">運氣 ↕</th>
+                                <th data-sort-siege="total" class="sortable-siege">總和 ↕</th>
                                 <th>狀態/特技</th>
                             </tr>
                         </thead>
-                        <tbody id="officer-list-tbody">
-                            <!-- Javascript 將填入武將 TR 列表 -->
-                        </tbody>
+                        <tbody id="officer-list-tbody"></tbody>
                     </table>
                 </div>
 
@@ -374,19 +484,19 @@
 
         <!-- 查看情報視窗 -->
         <div id="info-modal" class="modal hidden">
-            <div class="modal-content" style="max-width: 800px; width: 95%;">
+            <div class="modal-content" style="max-width: 780px; width: 95%;">
                 <h3 id="info-modal-title">城市情報</h3>
-                <p id="info-modal-message" style="white-space: pre-wrap; text-align: left; line-height: 1.6;">無資訊</p>
+                <div id="info-modal-message" class="info-modal-body">無資訊</div>
                 <div class="modal-actions">
-                    <button id="btn-info-close" class="btn primary-btn">關閉</button>
+                    <button id="btn-info-close" class="btn primary-btn">合上情報</button>
                 </div>
             </div>
         </div>
 
-        <!-- 🌟 武將圖鑑視窗 🌟 -->
+        <!-- 武將圖鑑視窗 -->
         <div id="encyclopedia-modal" class="modal hidden">
             <div class="modal-content encyclopedia-modal-content">
-                <h3 id="encyclopedia-title">三國武將圖鑑名錄 (共 105 名)</h3>
+                <h3 id="encyclopedia-title">三國與戰國武將名錄 (共 105 名)</h3>
                 <div class="encyclopedia-table-container">
                     <table id="encyclopedia-table" class="encyclopedia-table">
                         <thead>
@@ -407,108 +517,97 @@
                                 <th>特技效果</th>
                             </tr>
                         </thead>
-                        <tbody id="encyclopedia-tbody">
-                            <!-- JS 動態生成 -->
-                        </tbody>
+                        <tbody id="encyclopedia-tbody"></tbody>
                     </table>
                 </div>
                 <div class="modal-actions">
-                    <button id="btn-encyclopedia-close" class="btn primary-btn">關閉</button>
+                    <button id="btn-encyclopedia-close" class="btn primary-btn">關閉圖鑑</button>
                 </div>
             </div>
         </div>
 
-        <!-- 長安城招賢館 Modal (Phase 15) -->
+        <!-- 招賢館 Modal -->
         <div id="changan-modal" class="modal hidden">
             <div class="modal-content changan-modal-content">
-                <h3 id="changan-title">長安招賢館</h3>
-                <p id="changan-message">天下群雄沒落，無數猛將流亡長安。您可支付重金招募他們！<br>
-                    <small>(費用為總能力值。擁有特技者身價翻倍；單次抵達最多招募 1 名強將)</small>
+                <h3 id="changan-title">招賢館</h3>
+                <p id="changan-message">天下英雄流亡四方，主公可支付重金延攬入帳！<br>
+                    <small>(費用依總能力與特技計算；單次抵達最多招募 1 名將領)</small>
                 </p>
-                <div class="officer-list changan-officer-list" id="changan-officer-list">
-                    <!-- Javascript 動態生成在野武將清單 -->
-                </div>
+                <div class="officer-list changan-officer-list" id="changan-officer-list"></div>
                 <div class="modal-actions">
-                    <button id="btn-changan-confirm" class="btn primary-btn">確認招募 ($<span
-                            id="changan-total-cost">0</span>)</button>
+                    <button id="btn-changan-confirm" class="btn primary-btn">確認招募 ($<span id="changan-total-cost">0</span>)</button>
                     <button id="btn-changan-cancel" class="btn secondary-btn">默默離開</button>
                 </div>
             </div>
         </div>
-        <!-- 長安城分歧選項 Modal (Phase 65) -->
+
+        <!-- 行館分歧選項 Modal -->
         <div id="changan-choice-modal" class="modal hidden">
             <div class="modal-content">
-                <h3>長安行館</h3>
-                <p>天下英雄皆聚於此，城中市集也販售各路奇珍異寶。<br><small style="color:#ffd54f;">💡 同一回合可先招募武將，再前往市集購買道具！</small></p>
-                <div class="modal-actions" style="margin-top:20px;">
-                    <button id="btn-changan-go-recruit" class="btn primary-btn">尋訪武將<br><small style="font-weight:normal;opacity:0.8;">（招募後可繼續逛市集）</small></button>
-                    <button id="btn-changan-go-shop" class="btn warning-btn">直接逛市集</button>
+                <h3>行館奇遇</h3>
+                <p>天下名士聚首於此，市集亦陳列諸多奇謀錦囊。<br><small class="choice-tip">💡 同回合可先招賢納士，再逛市集購置錦囊</small></p>
+                <div class="modal-actions" style="margin-top: 16px;">
+                    <button id="btn-changan-go-recruit" class="btn primary-btn">尋訪賢才</button>
+                    <button id="btn-changan-go-shop" class="btn warning-btn">逛奇珍市集</button>
                     <button id="btn-changan-leave" class="btn secondary-btn">默默離開</button>
                 </div>
             </div>
         </div>
 
-        <!-- 長安道具店 Modal (Phase 65) -->
+        <!-- 道具店 Modal -->
         <div id="changan-item-shop-modal" class="modal hidden">
             <div class="modal-content changan-modal-content">
-                <h3>長安西市 道具商人</h3>
-                <p>本店販售各種保命神兵與奇謀妙計，依各道具標價為準！<br><small>(每次只能購買一件)</small></p>
-                <div class="officer-list changan-officer-list" id="changan-item-list">
-                    <!-- Javascript 動態生成道具清單 -->
-                </div>
+                <h3>奇珍閣・錦囊市集</h3>
+                <p>陳列三十六計與秘傳丹藥，可依標價挑選置入錦囊袋。</p>
+                <div class="officer-list changan-officer-list" id="changan-item-list"></div>
                 <div class="modal-actions">
-                    <button id="btn-changan-buy-item" class="btn primary-btn" disabled>確認購買 ($<span
-                            id="changan-item-cost">0</span>)</button>
-                    <button id="btn-changan-shop-cancel" class="btn secondary-btn">取消</button>
+                    <button id="btn-changan-buy-item" class="btn primary-btn" disabled>確認購買 ($<span id="changan-item-cost">0</span>)</button>
+                    <button id="btn-changan-shop-cancel" class="btn secondary-btn">離開市集</button>
                 </div>
             </div>
         </div>
 
-        <!-- 道具使用背包 Modal (Phase 65) -->
+        <!-- 道具使用背包 Modal -->
         <div id="inventory-modal" class="modal hidden">
             <div class="modal-content changan-modal-content">
                 <h3>錦囊妙計</h3>
-                <p>請選擇您要使用的道具：</p>
-                <div class="officer-list changan-officer-list" id="inventory-item-list">
-                    <!-- Javascript 動態生成持有道具 -->
-                </div>
+                <p>請挑選欲施展之計謀錦囊：</p>
+                <div class="officer-list changan-officer-list" id="inventory-item-list"></div>
                 <div class="modal-actions">
                     <button id="btn-confirm-use-item" class="btn warning-btn" disabled>施放計謀</button>
-                    <button id="btn-cancel-inventory" class="btn secondary-btn">取消</button>
+                    <button id="btn-cancel-inventory" class="btn secondary-btn">收起錦囊</button>
                 </div>
             </div>
         </div>
 
-        <!-- 道具目標選擇 Modal (Phase 65) -->
+        <!-- 道具目標選擇 Modal -->
         <div id="target-select-modal" class="modal hidden">
             <div class="modal-content changan-modal-content">
                 <h3 id="target-select-title">選擇目標</h3>
                 <p id="target-select-message"></p>
-                <div class="officer-list changan-officer-list" id="target-select-list">
-                    <!-- Javascript 動態生成目標選項 -->
-                </div>
+                <div class="officer-list changan-officer-list" id="target-select-list"></div>
                 <div class="modal-actions">
                     <button id="btn-target-confirm" class="btn primary-btn" disabled>確認選擇</button>
                     <button id="btn-target-cancel" class="btn secondary-btn">取消</button>
                 </div>
             </div>
         </div>
-        
-        <!-- 🌟 垃圾話全螢幕特效 🌟 -->
-        <div id="trash-talk-overlay" class="modal hidden" style="z-index: 10010; background: rgba(0,0,0,0.85); cursor: pointer;">
+
+        <!-- 全螢幕語錄特效 -->
+        <div id="trash-talk-overlay" class="modal hidden" style="z-index: 10010; background: rgba(20,16,12,0.88); cursor: pointer;">
             <div class="modal-content" style="background: transparent; border: none; box-shadow: none; text-align: center; width: 90%; max-width: 900px;">
-                <h1 id="trash-talk-speaker" style="color: #f1c40f; font-size: 3rem; margin-bottom: 30px; text-shadow: 2px 2px 10px rgba(241,196,15,0.8); font-family: 'KaiTi', '楷體', serif;">[玩家]</h1>
-                <p id="trash-talk-text" style="color: #ffffff; font-size: 2.5rem; line-height: 1.6; font-family: 'KaiTi', '楷體', serif; text-shadow: 2px 2px 5px #000; margin-bottom: 40px; word-break: break-all;">「垃圾話」</p>
-                <p style="color: #aaa; font-size: 1.2rem; animation: pulse 1.5s infinite;">(點擊畫面任意處繼續)</p>
+                <h1 id="trash-talk-speaker" style="color: #e6b85c; font-size: 3rem; margin-bottom: 30px; font-family: 'Ma Shan Zheng', serif;">[玩家]</h1>
+                <p id="trash-talk-text" style="color: #f7efde; font-size: 2.3rem; line-height: 1.6; font-family: 'Noto Serif TC', serif; margin-bottom: 36px;">「語錄」</p>
+                <p style="color: #c8bca8; font-size: 1.1rem; animation: pulse 1.5s infinite;">(點擊畫面任意處繼續)</p>
             </div>
         </div>
 
-        <!-- 🌟 AI 思考中特效視窗 🌟 -->
-        <div id="ai-thinking-overlay" class="modal hidden" style="z-index: 10005; background: rgba(0,0,0,0.8);">
+        <!-- AI 沉思中視窗 -->
+        <div id="ai-thinking-overlay" class="modal hidden" style="z-index: 10005; background: rgba(20,16,12,0.82);">
             <div class="modal-content" style="background: transparent; border: none; box-shadow: none; text-align: center;">
-                <h2 style="color: #4fc3f7; text-shadow: 0 0 20px #0288d1; margin-bottom: 20px; font-size: 2rem;">🧠 AI 沉思中...</h2>
+                <h2 style="color: #f2dfc0; margin-bottom: 20px; font-size: 2rem; font-family: 'Ma Shan Zheng', serif;">運籌帷幄中...</h2>
                 <div class="thinking-spinner"></div>
-                <p id="ai-thinking-status" style="color: #e0e0e0; margin-top: 15px; font-size: 1.2rem; letter-spacing: 0.1em;">正在推演天機...</p>
+                <p id="ai-thinking-status" style="color: #e5d8c0; margin-top: 15px; font-size: 1.1rem;">正在推演天機...</p>
             </div>
         </div>
     </div>
@@ -516,6 +615,7 @@
     <script src="items.js"></script>
     <script src="officers.js"></script>
     <script src="utils.js"></script>
+    <script src="visuals.js"></script>
     <script src="combat_engine.js"></script>
     <script src="item_system.js"></script>
     <script src="ai_model.js"></script>

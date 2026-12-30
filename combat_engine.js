@@ -717,17 +717,20 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
         }
     });
 
-    let resultHtml = `系統擲出 ${statRoll} 點，決定比拚【${statName}】！<br>攻方 (${attackerScore} 點) VS 守方加成後 (${defenderScore} 點)！`;
+    const versusHeader = (typeof buildSiegeVersusHeader === 'function')
+        ? buildSiegeVersusHeader(attacker, defender, landInfo, statName, attackerScore, defenderScore, isAttackerWin, reversalProc, reversalSacrificeId)
+        : '';
+    let resultHtml = `${versusHeader}<div style="font-size:0.9rem; color:#4a4035; margin-bottom:6px;">擲出 ${statRoll} 點・比拚【${statName}】｜攻方 ${attackerScore} VS 守方加成後 ${defenderScore}</div>`;
     if (reversalHtml) resultHtml += reversalHtml;
     if (growthHtml) {
-        resultHtml += `<div style="margin-top: 15px; padding: 10px; background: rgba(76, 175, 80, 0.2); border: 1px solid #4CAF50; border-radius: 5px;">
-            <div style="color: #4CAF50; font-weight: bold; margin-bottom: 5px;">【戰鬥成長】</div>
+        resultHtml += `<div style="margin-top: 12px; padding: 9px; background: rgba(45, 106, 79, 0.12); border: 1px solid #2d6a4f; border-radius: 5px; text-align:left;">
+            <div style="color: #1b4332; font-weight: bold; margin-bottom: 4px;">【戰鬥成長】</div>
             ${growthHtml}
         </div>`;
     }
     if (injuryHtml) {
-        resultHtml += `<div style="margin-top: 15px; padding: 10px; background: rgba(244, 67, 54, 0.2); border: 1px solid #F44336; border-radius: 5px;">
-            <div style="color: #F44336; font-weight: bold; margin-bottom: 5px;">【將星隕落】</div>
+        resultHtml += `<div style="margin-top: 12px; padding: 9px; background: rgba(181, 42, 35, 0.12); border: 1px solid #b52a23; border-radius: 5px; text-align:left;">
+            <div style="color: #871c16; font-weight: bold; margin-bottom: 4px;">【將星掛彩】</div>
             ${injuryHtml}
         </div>`;
     }
@@ -797,8 +800,8 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                         aiSkillTrashTalks.push({ skillName: skillName, officerName: healer.name, owner: owner, opponent: opponent });
                     }
                     log(healMsg);
-                    resultHtml += `<div style="margin-top: 10px; padding: 8px; background: rgba(255, 235, 59, 0.2); border: 1px solid #FBC02D; border-radius: 5px;">
-                        <div style="color: #FBC02D; font-weight: bold; margin-bottom: 3px;">【幸運治療】</div>
+                    resultHtml += `<div style="margin-top: 10px; padding: 8px; background: rgba(168, 123, 40, 0.14); border: 1px solid #a87b28; border-radius: 5px; text-align:left;">
+                        <div style="color: #7c4d0e; font-weight: bold; margin-bottom: 3px;">【幸運治療】</div>
                         <div style="font-size: 13px;">${healMsg}</div>
                     </div>`;
                 }
@@ -826,6 +829,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                 log(`🛑 雙方因【神機妙算】絕境拼鬥，兩敗俱傷！${attacker.name} 撤隊而回，幸免於過路費損失。`);
                 returnOfficersUnique(attacker, attackingIds);
                 updateOfficerCountUI(attacker.id);
+                updateBoardUI();
                 endTurn();
             } else if (isAttackerWin) {
                 log(`🔥 攻城勝利！${attacker.name} 奪下 ${landInfo.name}！`);
@@ -845,7 +849,6 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                 updateOfficerCountUI(attacker.id);
                 if (landInfo.development && landInfo.development > 0 && Math.random() < 0.5) {
                     landInfo.development -= 1;
-                    updateBoardUI();
                     log(`🏚️ 由於飽受戰火洗禮，${landInfo.name} 的建設等級下降為 Lv ${landInfo.development}。`);
                 }
                 const cell = document.getElementById(`cell-${landInfo.id}`);
@@ -856,6 +859,13 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                 if (attacker.id === 3) ownerMarker.classList.add('owner-p3');
                 if (attacker.id === 4) ownerMarker.classList.add('owner-p4');
                 if (attacker.id === 5) ownerMarker.classList.add('owner-p5');
+                updateBoardUI();
+                if (typeof showCenterToast === 'function') {
+                    showCenterToast(`${attacker.name} 攻克 ${landInfo.name}！`, (typeof FACTION_VISUALS !== 'undefined' && FACTION_VISUALS[attacker.id]) ? FACTION_VISUALS[attacker.id].color : '#b52a23');
+                }
+                if (typeof spawnInkRippleAtCell === 'function') {
+                    spawnInkRippleAtCell(landInfo.id, (typeof FACTION_VISUALS !== 'undefined' && FACTION_VISUALS[attacker.id]) ? FACTION_VISUALS[attacker.id].color : '#b52a23');
+                }
                 // 紀錄攻城歷史 (全記錄)
                 attacker.history = attacker.history || { sieges: [], item_hits: {}, land_attacks: {} };
                 attacker.history.sieges.push({ landId: landInfo.id, landName: landInfo.name, result: 'win', time: new Date().getTime() });
@@ -870,6 +880,7 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                 log(`❌ 攻城失敗！${attacker.name} 損失慘重，支付雙倍過路費 $${penalty}！`);
                 returnOfficersUnique(attacker, attackingIds);
                 updateOfficerCountUI(attacker.id);
+                updateBoardUI();
                 // 紀錄攻城歷史 (全記錄)
                 attacker.history = attacker.history || { sieges: [], item_hits: {}, land_attacks: {} };
                 attacker.history.sieges.push({ landId: landInfo.id, landName: landInfo.name, result: 'loss', time: new Date().getTime() });

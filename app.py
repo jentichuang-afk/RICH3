@@ -1,10 +1,12 @@
 import streamlit as st
 import streamlit.components.v1 as components
+import base64
+import os
 import re
 
 # 設定 Streamlit 頁面為寬螢幕模式與標題
 st.set_page_config(
-    page_title="三國大富翁",
+    page_title="三國大富翁 — 水墨丹青卷",
     page_icon="🎲",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -25,12 +27,26 @@ def load_file(filepath):
     with open(filepath, 'r', encoding='utf-8') as f:
         return f.read()
 
+def inline_local_assets(text):
+    """將 assets/*.jpg 或 *.png 轉為 base64 Data URI，確保在 Streamlit iframe 中完整顯示水墨畫作"""
+    def repl(match):
+        rel_path = match.group(0)
+        if not os.path.exists(rel_path):
+            return rel_path
+        ext = os.path.splitext(rel_path)[1].lower().lstrip('.')
+        mime = 'image/jpeg' if ext in ('jpg', 'jpeg') else f'image/{ext}'
+        with open(rel_path, 'rb') as img_f:
+            b64 = base64.b64encode(img_f.read()).decode('ascii')
+        return f'data:{mime};base64,{b64}'
+    return re.sub(r'assets/[A-Za-z0-9_\-]+\.(?:jpg|jpeg|png|webp)', repl, text)
+
 try:
     html_content = load_file('index.html')
     css_content = load_file('style.css')
     items_js = load_file('items.js')
     officers_js = load_file('officers.js')
     utils_js = load_file('utils.js')
+    visuals_js = load_file('visuals.js')
     combat_engine_js = load_file('combat_engine.js')
     item_system_js = load_file('item_system.js')
     ai_model_js = load_file('ai_model.js')
@@ -38,21 +54,27 @@ try:
 
     # 將 CSS 和 JS 直接注入到 HTML
     html_with_css = html_content.replace('</head>', f'<style>{css_content}</style></head>')
-    # 移除原本所有的外部「本地」 script 引入 (排除 http 開頭的 CDN，例如 Firebase)
+    # 移除原本所有的外部「本地」 script 引入 (排除 http 開頭的 CDN)
     html_with_css = re.sub(r'<script[^>]*src=["\'](?!http).*?\.js["\'][^>]*></script>', '', html_with_css)
     
-    # 注意：officers.js 和 items.js 等必須在 game.js 之前載入
-    scripts = f'<script>{items_js}</script><script>{officers_js}</script><script>{utils_js}</script><script>{combat_engine_js}</script><script>{item_system_js}</script><script>{ai_model_js}</script><script>{game_js}</script>'
-    final_html = html_with_css.replace('</body>', f'{scripts}</body>')
+    # 注意：officers.js、items.js、utils.js、visuals.js 等必須在 game.js 之前載入
+    scripts = (
+        f'<script>{items_js}</script>'
+        f'<script>{officers_js}</script>'
+        f'<script>{utils_js}</script>'
+        f'<script>{visuals_js}</script>'
+        f'<script>{combat_engine_js}</script>'
+        f'<script>{item_system_js}</script>'
+        f'<script>{ai_model_js}</script>'
+        f'<script>{game_js}</script>'
+    )
+    final_html = inline_local_assets(html_with_css.replace('</body>', f'{scripts}</body>'))
 
-    # 將背景顏色鎖定，防止受到 Streamlit 佈景主題影響
-    # iframe_style = "background-color: #f4ecdf; width: 100%; height: 100vh; border: none;"
-    
     # 渲染至 Streamlit
-    components.html(final_html, height=1000, scrolling=True)
+    components.html(final_html, height=1060, scrolling=True)
 
 except Exception as e:
-    st.error(f"遊戲資源載入失敗: {e}\n請確認應用程式目錄中包含 index.html, style.css, officers.js 以及 game.js。")
+    st.error(f"遊戲資源載入失敗: {e}\n請確認應用程式目錄中包含 index.html, style.css, visuals.js, officers.js 以及 game.js。")
     
 # 側邊欄簡易說明
 with st.sidebar:
