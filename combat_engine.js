@@ -121,10 +121,11 @@ const OFFICER_HOME_CITY = {
     520: 16, // お市 -> 京都
 };
 
-// 連續鎮守獲得城池故地特技條件
+// 連續鎮守獲得城池故地特技條件（連續鎮守 >= 10 回合，且守城戰勝或收取過路費合計 >= 5 次；同次守勝併罰款僅計 1 次）
 const HOME_CITY_UNLOCK_TURNS = 10;
-const HOME_CITY_UNLOCK_DEFENSE_WINS = 3;
-const HOME_CITY_UNLOCK_TOLL_COUNT = 3;
+const HOME_CITY_UNLOCK_ACTIONS = 5;
+const HOME_CITY_UNLOCK_DEFENSE_WINS = HOME_CITY_UNLOCK_ACTIONS;
+const HOME_CITY_UNLOCK_TOLL_COUNT = HOME_CITY_UNLOCK_ACTIONS;
 
 /**
  * 取得武將擁有的所有故地城池 ID（先天故地 + 鎮守習得的複數故地，去重）
@@ -228,7 +229,7 @@ function syncCityGarrisonChange(cityId, previousIds = [], nextIds = []) {
 }
 
 /**
- * 檢查並頒發城池故地特技（需於同一城池連續鎮守 >= 10 回合，且期間贏得 >= 3 次守城戰或收取 >= 3 次對方過路費）
+ * 檢查並頒發城池故地特技（需於同一城池連續鎮守 >= 10 回合，且期間守城戰勝或收取對方過路費合計 >= 5 次；同次守勝併罰款僅計 1 次）
  */
 function checkAndGrantHomeCity(officer, landInfo) {
     if (!officer || officer.isDead || !landInfo || landInfo.type !== 'LAND') return false;
@@ -239,17 +240,16 @@ function checkAndGrantHomeCity(officer, landInfo) {
     const streak = officer.garrisonStreakTurns || 0;
     const wins = officer.garrisonDefenseWins || 0;
     const tolls = officer.garrisonTollCollections || 0;
-    const metDefenseWins = wins >= HOME_CITY_UNLOCK_DEFENSE_WINS;
-    const metTollCount = tolls >= HOME_CITY_UNLOCK_TOLL_COUNT;
-    if (streak >= HOME_CITY_UNLOCK_TURNS && (metDefenseWins || metTollCount)) {
+    const totalActions = wins + tolls;
+    if (streak >= HOME_CITY_UNLOCK_TURNS && totalActions >= HOME_CITY_UNLOCK_ACTIONS) {
         if (!Array.isArray(officer.earnedHomeCities)) officer.earnedHomeCities = [];
         if (!officer.earnedHomeCities.includes(cityId)) {
             officer.earnedHomeCities.push(cityId);
         }
         let reasonText = '';
-        if (metDefenseWins && metTollCount) {
-            reasonText = `贏得 ${wins} 次守城戰並收取 ${tolls} 次敵軍過路費`;
-        } else if (metDefenseWins) {
+        if (wins > 0 && tolls > 0) {
+            reasonText = `達成守勝 ${wins} 次、收費 ${tolls} 次（合計 ${totalActions} 次）`;
+        } else if (wins > 0) {
             reasonText = `贏得 ${wins} 次守城戰`;
         } else {
             reasonText = `收取 ${tolls} 次敵軍過路費`;
@@ -360,6 +360,7 @@ function recordTollCollectionForCity(landInfo) {
 }
 
 window.HOME_CITY_UNLOCK_TURNS = HOME_CITY_UNLOCK_TURNS;
+window.HOME_CITY_UNLOCK_ACTIONS = HOME_CITY_UNLOCK_ACTIONS;
 window.HOME_CITY_UNLOCK_DEFENSE_WINS = HOME_CITY_UNLOCK_DEFENSE_WINS;
 window.HOME_CITY_UNLOCK_TOLL_COUNT = HOME_CITY_UNLOCK_TOLL_COUNT;
 window.getOfficerHomeCities = getOfficerHomeCities;
@@ -985,9 +986,14 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
     if (!isAttackerWin) {
         const unlockedOfficers = recordDefenseVictoryForCity(defendingIds, landInfo);
         if (unlockedOfficers.length > 0) {
-            homeCityUnlockHtml = unlockedOfficers.map(o =>
-                `<div style="font-size: 14px; margin-top: 5px;">🏰 <strong>${o.name}</strong> 連續鎮守 ${landInfo.name} 達 ${o.garrisonStreakTurns} 回合並贏得 ${o.garrisonDefenseWins} 次守城戰，領悟【${landInfo.name}故地】特技（該城戰鬥全能力 +5%）！</div>`
-            ).join('');
+            homeCityUnlockHtml = unlockedOfficers.map(o => {
+                const wins = o.garrisonDefenseWins || 0;
+                const tolls = o.garrisonTollCollections || 0;
+                const reason = tolls > 0
+                    ? `達成守勝 ${wins} 次、收費 ${tolls} 次（合計 ${wins + tolls} 次）`
+                    : `贏得 ${wins} 次守城戰`;
+                return `<div style="font-size: 14px; margin-top: 5px;">🏰 <strong>${o.name}</strong> 連續鎮守 ${landInfo.name} 達 ${o.garrisonStreakTurns} 回合並${reason}，領悟【${landInfo.name}故地】特技（該城戰鬥全能力 +5%）！</div>`;
+            }).join('');
         }
     }
 
@@ -1179,7 +1185,8 @@ async function executeSiege(attacker, landInfo, attackingIds, consumedBuff = fal
                 defender.history = defender.history || { sieges: [], item_hits: {}, land_attacks: {} };
                 defender.history.land_attacks[attacker.id] = (defender.history.land_attacks[attacker.id] || 0) + 1;
 
-                payToll(attacker, defender, penalty, landInfo);
+                // 守城勝場已於戰果結算時計入 1 次，攻城失敗所繳雙倍過路費不再重複計入收費次數
+                payToll(attacker, defender, penalty, landInfo, false);
             }
         },
         null, '確認戰果', null

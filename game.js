@@ -151,6 +151,8 @@ const UI = {
     btnChanganBuyItem: document.getElementById('btn-changan-buy-item'),
     btnChanganShopCancel: document.getElementById('btn-changan-shop-cancel'),
     changanItemCost: document.getElementById('changan-item-cost'),
+    changanShopBalance: document.getElementById('changan-shop-balance'),
+    changanShopAfter: document.getElementById('changan-shop-after'),
 
     inventoryModal: document.getElementById('inventory-modal'),
     inventoryItemList: document.getElementById('inventory-item-list'),
@@ -428,9 +430,10 @@ function initGame() {
                                     : (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] === landInfo.id);
                                 if (!isHomeCity && o.garrisonCityId === landInfo.id) {
                                     const reqT = typeof HOME_CITY_UNLOCK_TURNS !== 'undefined' ? HOME_CITY_UNLOCK_TURNS : 10;
-                                    const reqW = typeof HOME_CITY_UNLOCK_DEFENSE_WINS !== 'undefined' ? HOME_CITY_UNLOCK_DEFENSE_WINS : 3;
-                                    const reqToll = typeof HOME_CITY_UNLOCK_TOLL_COUNT !== 'undefined' ? HOME_CITY_UNLOCK_TOLL_COUNT : 3;
-                                    skills.push(`<span style="color:#0e6b78; font-weight:bold;">🛡️ 連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守勝 ${o.garrisonDefenseWins || 0}/${reqW}・收費 ${o.garrisonTollCollections || 0}/${reqToll}</span>`);
+                                    const reqA = typeof HOME_CITY_UNLOCK_ACTIONS !== 'undefined' ? HOME_CITY_UNLOCK_ACTIONS : 5;
+                                    const wins = o.garrisonDefenseWins || 0;
+                                    const tolls = o.garrisonTollCollections || 0;
+                                    skills.push(`<span style="color:#0e6b78; font-weight:bold;">🛡️ 連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守成 ${wins + tolls}/${reqA} (勝${wins}/費${tolls})</span>`);
                                 }
                                 let nameDisplay = isHomeCity ? `<span style="color:#0e6b78; font-weight:bold;">🏠 ${o.name}</span>` : o.name;
                                 const ava = typeof getOfficerAvatarHTML === 'function' ? getOfficerAvatarHTML(o, 'sm', true) : '';
@@ -470,7 +473,7 @@ function initGame() {
                             .map(o => o.name);
                     if (homeOfficers.length > 0) {
                         info += `<div style="margin-top: 14px; padding: 10px; background: rgba(14, 107, 120, 0.08); border-left: 4px solid #0e6b78; border-radius: 4px;">`;
-                        info += `<p style="color: #0e6b78; font-weight: bold; margin-bottom: 4px; font-size: 0.9rem;">🏠 專屬故地加成英雄 (戰鬥全能力 +5%｜連續鎮守10回且守勝3次或收過路費3次亦可習得★)</p>`;
+                        info += `<p style="color: #0e6b78; font-weight: bold; margin-bottom: 4px; font-size: 0.9rem;">🏠 專屬故地加成英雄 (戰鬥全能力 +5%｜連續鎮守10回且守勝或收費合計5次亦可習得★)</p>`;
                         info += `<p style="font-size: 0.86rem; color: #2f2820; line-height: 1.45; margin-bottom: 0;">${homeOfficers.join('、')}</p>`;
                         info += `</div>`;
                     }
@@ -1174,7 +1177,7 @@ function executeBuyLand(player, landInfo, selectedIds) {
 // (getBestSiegeTeam 、 executeSiege 已移至 combat_engine.js)
 
 // 付費處理
-function payToll(payer, receiver, toll, landInfo = null) {
+function payToll(payer, receiver, toll, landInfo = null, countForGarrison = true) {
     try {
         // 直接扣掉全額，允許現金變成負數（負數 = 欠債）
         updateMoney(payer.id, -toll);
@@ -1183,6 +1186,7 @@ function payToll(payer, receiver, toll, landInfo = null) {
 
         const targetLand = landInfo || (typeof MAP_DATA !== 'undefined' && payer ? MAP_DATA[payer.position] : null);
         if (
+            countForGarrison !== false &&
             toll > 0 &&
             payer && receiver && payer.id !== receiver.id &&
             targetLand && targetLand.type === 'LAND' &&
@@ -2097,9 +2101,10 @@ function renderSiegeOfficerList() {
             : (typeof OFFICER_HOME_CITY !== 'undefined' && OFFICER_HOME_CITY[o.id] === currentSiegeCityId);
         if (!isHomeCity && !o.isDead && currentSiegeCityId >= 0 && o.garrisonCityId === currentSiegeCityId) {
             const reqT = typeof HOME_CITY_UNLOCK_TURNS !== 'undefined' ? HOME_CITY_UNLOCK_TURNS : 10;
-            const reqW = typeof HOME_CITY_UNLOCK_DEFENSE_WINS !== 'undefined' ? HOME_CITY_UNLOCK_DEFENSE_WINS : 3;
-            const reqToll = typeof HOME_CITY_UNLOCK_TOLL_COUNT !== 'undefined' ? HOME_CITY_UNLOCK_TOLL_COUNT : 3;
-            const prog = `<span style="color:#0e6b78; font-size:0.85em; font-weight:bold;">(連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守勝 ${o.garrisonDefenseWins || 0}/${reqW}・收費 ${o.garrisonTollCollections || 0}/${reqToll})</span>`;
+            const reqA = typeof HOME_CITY_UNLOCK_ACTIONS !== 'undefined' ? HOME_CITY_UNLOCK_ACTIONS : 5;
+            const wins = o.garrisonDefenseWins || 0;
+            const tolls = o.garrisonTollCollections || 0;
+            const prog = `<span style="color:#0e6b78; font-size:0.85em; font-weight:bold;">(連守 ${o.garrisonStreakTurns || 0}/${reqT}回・守成 ${wins + tolls}/${reqA} 勝${wins}/費${tolls})</span>`;
             skillText = skillText === '-' ? prog : `${skillText} ${prog}`;
         }
         let nameHtml = o.name;

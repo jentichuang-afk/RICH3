@@ -862,8 +862,37 @@ function showChanganShopModal(player) {
     changanCurrentPlayer = player;
     shopSelectedItem = null;
     UI.changanItemCost.textContent = '0';
+    UI.changanItemCost.style.color = 'inherit';
     UI.btnChanganBuyItem.disabled = true;
     UI.changanItemList.innerHTML = '';
+
+    const balanceEl = UI.changanShopBalance || document.getElementById('changan-shop-balance');
+    const afterEl = UI.changanShopAfter || document.getElementById('changan-shop-after');
+    const formatMoney = (val) => (val < 0 ? `-$${Math.abs(val).toLocaleString()}` : `$${val.toLocaleString()}`);
+    const updateShopBalanceDisplay = (selectedPrice = 0) => {
+        if (balanceEl) {
+            balanceEl.textContent = formatMoney(player.money);
+            balanceEl.classList.toggle('is-low', player.money >= 0 && player.money < 1000);
+            balanceEl.classList.toggle('is-short', player.money < 0);
+        }
+        if (afterEl) {
+            const remaining = player.money - selectedPrice;
+            if (selectedPrice <= 0) {
+                afterEl.textContent = formatMoney(player.money);
+                afterEl.classList.toggle('is-low', player.money >= 0 && player.money < 1000);
+                afterEl.classList.toggle('is-short', player.money < 0);
+            } else if (remaining < 0) {
+                afterEl.textContent = `不足 (差 $${Math.abs(remaining).toLocaleString()})`;
+                afterEl.classList.remove('is-low');
+                afterEl.classList.add('is-short');
+            } else {
+                afterEl.textContent = formatMoney(remaining);
+                afterEl.classList.toggle('is-low', remaining < 1000);
+                afterEl.classList.remove('is-short');
+            }
+        }
+    };
+    updateShopBalanceDisplay(0);
 
     if (typeof ITEMS_DATA === 'undefined') {
         log(`[系統區] 道具資料未載入，無法開啟道具店。`);
@@ -907,6 +936,7 @@ function showChanganShopModal(player) {
                     </div>
                 </div>`;
         } else {
+            const canAfford = player.money >= item.price;
             div.innerHTML = `
                 <div class="item-card-inner">
                     <div class="item-icon-box">${iconSvg}</div>
@@ -914,7 +944,7 @@ function showChanganShopModal(player) {
                         <div class="item-card-head">
                             <strong>${item.name}</strong>
                             <div class="item-card-head-right">
-                                <span class="item-card-price">$${item.price}</span>
+                                <span class="item-card-price${canAfford ? '' : ' is-unaffordable'}">$${item.price.toLocaleString()}</span>
                                 <button type="button" class="item-preview-btn" title="觀摩計謀動畫" onclick="event.stopPropagation(); if (typeof previewStratagemAnimation === 'function') previewStratagemAnimation(${item.id}, ${player.id});">▶ 演武</button>
                             </div>
                         </div>
@@ -926,6 +956,7 @@ function showChanganShopModal(player) {
                 div.classList.add('selected');
                 shopSelectedItem = item;
                 UI.changanItemCost.textContent = item.price;
+                updateShopBalanceDisplay(item.price);
                 if (player.money >= item.price) {
                     UI.btnChanganBuyItem.disabled = false;
                     UI.changanItemCost.style.color = 'inherit';

@@ -470,9 +470,11 @@
                 const gl = MAP_DATA.find(l => l.id === o.garrisonCityId);
                 if (gl) {
                     const reqTurns = typeof HOME_CITY_UNLOCK_TURNS !== 'undefined' ? HOME_CITY_UNLOCK_TURNS : 10;
-                    const reqWins = typeof HOME_CITY_UNLOCK_DEFENSE_WINS !== 'undefined' ? HOME_CITY_UNLOCK_DEFENSE_WINS : 3;
-                    const reqTolls = typeof HOME_CITY_UNLOCK_TOLL_COUNT !== 'undefined' ? HOME_CITY_UNLOCK_TOLL_COUNT : 3;
-                    garrisonProgressText = `連守${gl.name} ${o.garrisonStreakTurns || 0}/${reqTurns}回・守勝 ${o.garrisonDefenseWins || 0}/${reqWins}・收費 ${o.garrisonTollCollections || 0}/${reqTolls}`;
+                    const reqActions = typeof HOME_CITY_UNLOCK_ACTIONS !== 'undefined' ? HOME_CITY_UNLOCK_ACTIONS : 5;
+                    const wins = o.garrisonDefenseWins || 0;
+                    const tolls = o.garrisonTollCollections || 0;
+                    const totalActions = wins + tolls;
+                    garrisonProgressText = `連守${gl.name} ${o.garrisonStreakTurns || 0}/${reqTurns}回・守成 ${totalActions}/${reqActions} (勝${wins}/費${tolls})`;
                 }
             }
         }
@@ -553,7 +555,7 @@
             }
         }
         if (!skillBlock) {
-            skillBlock = `<div class="oc-skill-empty">尚無專屬特技（單項能力達 95 可覺醒隱藏天賦，或連續鎮守城池 10 回合且守勝 3 次或收過路費 3 次習得故地特技）</div>`;
+            skillBlock = `<div class="oc-skill-empty">尚無專屬特技（單項能力達 95 可覺醒隱藏天賦，或連續鎮守城池 10 回合且守勝或收費合計 5 次習得故地特技）</div>`;
         }
 
         const statNames = ['武力', '智力', '統率', '政治', '魅力', '運氣'];
