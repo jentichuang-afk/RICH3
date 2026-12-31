@@ -1,14 +1,14 @@
 /**
  * officer_cards.js - 全 105 名武將個人水墨頭像與收藏圖卡系統
- * - 23 位代表君主／名將使用高解析水墨原畫 (assets/lord_*.jpg, assets/officer_*.jpg)
- * - 其餘 82 位武將依史實身分、陣營、性別與六維專長，即時生成獨一無二的水墨肖像 SVG
+ * - 36 位代表君主／名將使用高解析水墨原畫 (assets/lord_*.jpg, assets/officer_*.jpg)
+ * - 其餘 69 位武將依史實身分、陣營、性別與六維專長，即時生成獨一無二的水墨肖像 SVG
  * - 提供「個人武將收藏圖卡 Modal」（含大頭像、六維能力雷達圖、故地徽章、特技、戰績與翻頁瀏覽）
  * - 提供「武將圖卡畫廊」檢視模式與陣營篩選
  */
 
 (function () {
     const PAINTED_PORTRAITS = {
-        // 蜀國 (7)
+        // 蜀國 (9)
         100: 'assets/lord_1.jpg',      // 劉備
         101: 'assets/officer_101.jpg', // 關羽
         102: 'assets/officer_102.jpg', // 張飛
@@ -16,25 +16,38 @@
         104: 'assets/officer_104.jpg', // 馬超
         105: 'assets/officer_105.jpg', // 黃忠
         106: 'assets/officer_106.jpg', // 諸葛亮
-        // 魏國 (3)
+        107: 'assets/officer_107.jpg', // 龐統
+        110: 'assets/officer_110.jpg', // 姜維
+        // 魏國 (7)
         200: 'assets/lord_2.jpg',      // 曹操
+        201: 'assets/officer_201.jpg', // 夏侯惇
         202: 'assets/officer_202.jpg', // 夏侯淵
         203: 'assets/officer_203.jpg', // 張遼
-        // 吳國 (4)
+        206: 'assets/officer_206.jpg', // 司馬懿
+        207: 'assets/officer_207.jpg', // 郭嘉
+        215: 'assets/officer_215.jpg', // 甄姬
+        // 吳國 (9)
         300: 'assets/lord_3.jpg',      // 孫權
         301: 'assets/officer_301.jpg', // 周瑜
         302: 'assets/officer_302.jpg', // 魯肅
         303: 'assets/officer_303.jpg', // 呂蒙
+        304: 'assets/officer_304.jpg', // 陸遜
+        311: 'assets/officer_311.jpg', // 大喬
+        315: 'assets/officer_315.jpg', // 小喬
+        316: 'assets/officer_316.jpg', // 孫尚香
+        320: 'assets/officer_320.jpg', // 孫策
         // 群雄 (4)
         400: 'assets/lord_4.jpg',      // 董卓
         401: 'assets/officer_401.jpg', // 呂布
         402: 'assets/officer_402.jpg', // 貂蟬
         403: 'assets/officer_403.jpg', // 袁紹
-        // 戰國 (5)
+        // 戰國 (7)
         500: 'assets/lord_5.jpg',      // 織田信長
         501: 'assets/officer_501.jpg', // 豐臣秀吉
         502: 'assets/officer_502.jpg', // 德川家康
         503: 'assets/officer_503.jpg', // 武田信玄
+        504: 'assets/officer_504.jpg', // 上杉謙信
+        505: 'assets/officer_505.jpg', // 伊達政宗
         506: 'assets/officer_506.jpg'  // 真田幸村
     };
 
