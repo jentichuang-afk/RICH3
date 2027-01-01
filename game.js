@@ -177,6 +177,7 @@ const UI = {
     btnImportGame: document.getElementById('btn-import-game'),
     inputImportGame: document.getElementById('input-import-game'),
     btnRestartGame: document.getElementById('btn-restart-game'),
+    btnToggleFullscreen: document.getElementById('btn-toggle-fullscreen'),
 
     // Drive Sync UI
     driveSyncPanel: document.getElementById('drive-sync-panel'),
@@ -186,6 +187,112 @@ const UI = {
     btnDriveLogout: document.getElementById('btn-drive-logout'),
     saveSlotsGrid: document.getElementById('save-slots-grid')
 };
+
+// 全螢幕顯示控制（支援標準／各瀏覽器前綴 Fullscreen API，受限環境自動降級為頁內滿版）
+let fullscreenControlsBound = false;
+
+function getNativeFullscreenElement() {
+    if (typeof document === 'undefined') return null;
+    return document.fullscreenElement
+        || document.webkitFullscreenElement
+        || document.mozFullScreenElement
+        || document.msFullscreenElement
+        || null;
+}
+
+function isFullscreenActive() {
+    if (typeof document === 'undefined') return false;
+    return !!getNativeFullscreenElement() || !!(document.body && document.body.classList.contains('pseudo-fullscreen'));
+}
+
+function syncFullscreenUI() {
+    if (typeof document === 'undefined') return;
+    const active = isFullscreenActive();
+    if (document.body) {
+        document.body.classList.toggle('is-fullscreen', active);
+    }
+    const btns = typeof document.querySelectorAll === 'function'
+        ? Array.from(document.querySelectorAll('[data-fullscreen-toggle]'))
+        : [];
+    if (UI.btnToggleFullscreen && !btns.includes(UI.btnToggleFullscreen)) {
+        btns.push(UI.btnToggleFullscreen);
+    }
+    btns.forEach(btn => {
+        btn.textContent = active ? '✕ 退出全螢幕' : '⛶ 全螢幕';
+        btn.title = active ? '退出全螢幕顯示 (Esc)' : '切換瀏覽器全螢幕顯示';
+        if (btn.classList) btn.classList.toggle('fullscreen-active', active);
+    });
+}
+
+function toggleFullscreen() {
+    if (typeof document === 'undefined') return;
+    const nativeEl = getNativeFullscreenElement();
+    if (nativeEl) {
+        const exitFn = document.exitFullscreen
+            || document.webkitExitFullscreen
+            || document.mozCancelFullScreen
+            || document.msExitFullscreen;
+        if (typeof exitFn === 'function') {
+            Promise.resolve(exitFn.call(document)).catch(() => {}).finally(() => {
+                if (document.body) document.body.classList.remove('pseudo-fullscreen');
+                syncFullscreenUI();
+            });
+            return;
+        }
+    }
+    if (document.body && document.body.classList.contains('pseudo-fullscreen')) {
+        document.body.classList.remove('pseudo-fullscreen');
+        syncFullscreenUI();
+        return;
+    }
+
+    const rootEl = document.documentElement || document.body;
+    const reqFn = rootEl && (
+        rootEl.requestFullscreen
+        || rootEl.webkitRequestFullscreen
+        || rootEl.mozRequestFullScreen
+        || rootEl.msRequestFullscreen
+    );
+    if (typeof reqFn === 'function') {
+        Promise.resolve(reqFn.call(rootEl)).then(() => {
+            if (document.body) document.body.classList.remove('pseudo-fullscreen');
+            syncFullscreenUI();
+        }).catch(() => {
+            // 若瀏覽器或嵌入框架阻擋原生全螢幕，改以頁內滿版展開
+            if (document.body) document.body.classList.add('pseudo-fullscreen');
+            syncFullscreenUI();
+        });
+    } else {
+        if (document.body) document.body.classList.add('pseudo-fullscreen');
+        syncFullscreenUI();
+    }
+}
+
+function initFullscreenControls() {
+    if (fullscreenControlsBound || typeof document === 'undefined') return;
+    fullscreenControlsBound = true;
+    const btns = typeof document.querySelectorAll === 'function'
+        ? Array.from(document.querySelectorAll('[data-fullscreen-toggle]'))
+        : [];
+    if (UI.btnToggleFullscreen && !btns.includes(UI.btnToggleFullscreen)) {
+        btns.push(UI.btnToggleFullscreen);
+    }
+    btns.forEach(btn => {
+        if (typeof btn.addEventListener === 'function') {
+            btn.addEventListener('click', toggleFullscreen);
+        }
+    });
+    if (typeof document.addEventListener === 'function') {
+        ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(ev => {
+            document.addEventListener(ev, syncFullscreenUI);
+        });
+    }
+    syncFullscreenUI();
+}
+
+if (typeof window !== 'undefined') {
+    window.toggleFullscreen = toggleFullscreen;
+}
 
 // Modal 回調函數
 let modalConfirmCallback = null;
@@ -207,6 +314,7 @@ function initGame() {
         if (UI.btnUseItem) UI.btnUseItem.addEventListener('click', openInventory);
         if (UI.btnShowEncyclopedia) UI.btnShowEncyclopedia.addEventListener('click', openEncyclopedia);
         if (UI.btnEncyclopediaClose) UI.btnEncyclopediaClose.addEventListener('click', () => UI.encyclopediaModal.classList.add('hidden'));
+        initFullscreenControls();
 
         // Save/Load bindings
         if (UI.btnSaveGame) UI.btnSaveGame.addEventListener('click', saveGame);

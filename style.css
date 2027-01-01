@@ -449,6 +449,49 @@ body {
     border-style: dashed;
 }
 
+.fullscreen-btn.fullscreen-active {
+    border-color: var(--faction-1);
+    color: var(--faction-1);
+    background: rgba(45, 106, 79, 0.1);
+}
+
+.start-fullscreen-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 4;
+    padding: 5px 11px !important;
+    font-size: 0.82rem !important;
+    background: rgba(247, 240, 224, 0.88) !important;
+    color: var(--ink-dark) !important;
+    border-color: rgba(168, 123, 40, 0.7) !important;
+    backdrop-filter: blur(4px);
+}
+
+.start-fullscreen-btn:hover {
+    background: rgba(255, 250, 238, 0.98) !important;
+}
+
+.start-fullscreen-btn.fullscreen-active {
+    background: rgba(45, 106, 79, 0.92) !important;
+    color: #fbf5e6 !important;
+    border-color: #d6b26a !important;
+}
+
+/* 全螢幕模式展開畫卷寬度與平滑捲動 */
+body.is-fullscreen,
+body.pseudo-fullscreen {
+    min-height: 100vh;
+    overflow-y: auto;
+    padding: 8px 14px;
+}
+
+body.is-fullscreen .container,
+body.pseudo-fullscreen .container {
+    max-width: min(1440px, 97vw);
+    min-height: calc(100vh - 16px);
+}
+
 /* ============================================================
    主區域排版 (Sidebar + Board)
    ============================================================ */
